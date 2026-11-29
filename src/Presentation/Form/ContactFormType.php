@@ -29,6 +29,8 @@ final class ContactFormType extends AbstractType
         $resolver->setDefaults([
             'data_class' => ContactFormData::class,
             'csrf_token_id' => 'contact',
+            // Most often seen after the session expired. The default is English.
+            'csrf_message' => '画面の有効期限が切れました。もう一度「送信する」を押してください。',
         ]);
     }
 }

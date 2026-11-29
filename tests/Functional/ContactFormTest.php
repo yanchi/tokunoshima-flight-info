@@ -152,6 +152,8 @@ final class ContactFormTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(422);
         self::assertEmailCount(0);
+        self::assertSelectorTextContains('.form-error', '画面の有効期限が切れました。もう一度「送信する」を押してください。');
+        self::assertSelectorTextNotContains('main', 'CSRF');
     }
 
     public function testSixthSubmissionFromOneClientIsLimited(): void
