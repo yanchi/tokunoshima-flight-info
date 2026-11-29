@@ -39,7 +39,7 @@
 | `APP_PORT` | 既定 `8003`（例） | VPS で空いているポートにする。ホスト nginx の `proxy_pass` と揃える |
 | `APP_SECRET` | 本番用の乱数（`openssl rand -hex 32`） | Git に置かない。空は不可 |
 | `CONTACT_RECIPIENT` / `CONTACT_FROM` / `MAILER_DSN` | 問い合わせの3設定 | どの画面にも出さない。`MAILER_DSN` は `smtp://ユーザー名:パスワード@ホスト:587`（`@` は `%40`、記号は URL エンコード。compose が読むので `$` は `$$`）。`null://` `native://` は拒まれる。`CONTACT_FROM` は `MAILER_DSN` の認証と同じアドレスにする（さくらで必要かは未確認） |
-| `ODPT_CONSUMER_KEY` | 空 | `docs/data-source-verification.md` §7 手順 6 の判定が Go になった後に設定する。許諾が終わったら消す（§2「許諾終了時の削除」。`.env.production` から消し、`dc up -d` でコンテナを作り直す。`restart` では変わらない） |
+| `ODPT_CONSUMER_KEY` | ODPT のアクセストークン（本番は 2026-11-30 に設定） | `docs/data-source-verification.md` §7 手順 6 の判定が Go になった後に設定する。許諾が終わったら消す（§2「許諾終了時の削除」。`.env.production` から消し、`dc up -d` でコンテナを作り直す。`restart` では変わらない） |
 | `TIMETABLE_WARN_AFTER_SECONDS` / `TIMETABLE_SUSPEND_AFTER_SECONDS` | 既定（259200 / 604800） | `0 < 警告 < 停止 ≤ 604800` を満たすこと |
 
 `compose.prod.yml` が固定する値（`.env.production` では変えない）：`APP_ENV=prod`、`APP_DEBUG=0`、`DATABASE_URL`（ボリューム `/var/www/html/var/data/tkn.db`）、`SYMFONY_TRUSTED_PROXIES=REMOTE_ADDR`、`LOCK_DSN`（イメージの既定 `flock`）。`DEFAULT_URI` と `APP_SHARE_DIR` は `.env` の既定のまま（本番で変える必要があるかは未確認）。
@@ -195,7 +195,7 @@ VPS の cron から、起動中のコンテナの中で実行する：
 
 ## 問い合わせの差出人を本サイト専用のアドレスにする（Issue #45）
 
-開発の間と本番では、当面、isl-mentor と同じさくらのアドレスと認証情報を使い回している（運営者決定、2026-11-19）。兄弟サイトとはデプロイを独立させる方針（CLAUDE.md §1）なので切り替えるが、公開前には行わない（運営者決定、2026-11-30）。それまでは、送信の認証情報と送信枠を共有する。コードは変えない。
+開発の間と本番では、当面、isl-mentor と同じさくらのアドレスと認証情報を使い回している（運営者決定、2026-11-19）。兄弟サイトとはデプロイを独立させる方針（CLAUDE.md §1）なので切り替えるが、一般公開の前には行わないと決めて公開した（運営者決定、2026-11-30）。それまでは、送信の認証情報と送信枠を共有する。コードは変えない。
 
 1. さくらのコントロールパネルで、本サイト専用の送信用アドレスを作る。
 2. VPS の `.env.production` の `MAILER_DSN` と `CONTACT_FROM` を、そのアドレスと認証情報に差し替え、`dc up -d` でコンテナを作り直す（環境変数は、作り直さないと変わらない。このとき entrypoint が `bin/release` を実行する）。
