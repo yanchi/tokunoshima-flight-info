@@ -126,7 +126,7 @@ VPS の cron から、起動中のコンテナの中で実行する：
 30 5 * * * cd /opt/tokunoshima-flight-info && flock -n /tmp/tkn-sync.lock docker compose -f compose.prod.yml --env-file .env.production exec -T -u www-data app php bin/console app:timetable:sync 2>&1 | logger -t tkn-timetable-sync
 ```
 
-- 同期のログ（JSON）は、コマンドの標準エラーに出る。上の例は VPS の syslog に流す。保存先は VPS の syslog、確認は週1回と画面の警告に気づいたとき（運営者決定、2026-11-30）。**保存期間は未決定**（`docs/data-source-verification.md` §2 手順 9）。
+- 同期のログ（JSON）は、コマンドの標準エラーに出る。上の例は VPS の syslog に流す。保存先は VPS の syslog、確認は週1回と画面の警告に気づいたとき（運営者決定、2026-11-30）。**保存期間は未決定**で、公開の条件にしない（運営者決定、2026-11-30。`docs/data-source-verification.md` §2 手順 9）。VPS の今の設定では、syslog（`/var/log/messages`）は週ごとに切り替えて4世代を残す（2026-11-30 確認）。
 - 間隔は1日1回で、警告の閾値（既定 3 日）の半分以下にする条件を満たす（`docs/data-source-verification.md` §7 手順 7）。同期1回は最悪で約 240 秒かかる（`flock -n` で重なりを避ける）。1日1回の呼び出しは、確認した呼び出し回数の上限（`docs/data-source-verification.md` §1）とガイドライン 2.2.2（更新の通知から1週間以内の反映）に収まる。
 - パイプで `logger` に渡すと、同期の終了コード（取得失敗などで 1）は cron に届かない。終了コードは監視せず、下記「監視」の `/health` で気づく。ただし、同期が失敗し始めてから `/health` が `stale` になるまで、警告の閾値（既定 3 日）かかる。
 - 手動コマンドも同じコンテナで：`dc exec -u www-data app php bin/console app:timetable:gate set ...`（`www-data` で実行する。root だと、ログやキャッシュが root 所有になる）。
@@ -174,7 +174,7 @@ VPS の cron から、起動中のコンテナの中で実行する：
 
 - [ ] `docs/data-source-verification.md` §7 手順 6 の判定が Go である（公式時刻表との照合）。**Go の前は、本番に `ODPT_CONSUMER_KEY` を設定しない。** Go の後の順序は、キーを設定してコンテナを作り直す → 同期を実行して時刻表を保存する → `app:timetable:gate set`
 - [ ] 本番イメージで golden test（`ComparedItemsHasherTest`）が通る（イメージには `tests/` を入れていない。本番に出すイメージのコミットで、CI の `ComparedItemsHasherTest` が成功していることで代える。運営者決定、2026-11-30）
-- [ ] 同期のログの保存先・保存期間、cron の間隔を決めた（保存先は VPS の syslog、間隔は1日1回。運営者決定、2026-11-30。保存期間は未決定で、公開の条件にするかは運営者が決める）
+- [ ] 同期のログの保存先・保存期間、cron の間隔を決めた（保存先は VPS の syslog、間隔は1日1回。運営者決定、2026-11-30。保存期間は未決定で、公開の条件にしない。運営者決定、2026-11-30）
 - [ ] 監視の失敗の通知が運営者に届くことを確かめた（確かめずに公開する場合は、運営者がそう決めたことを書く）
 - [ ] 順序：キーを設定 → 同期 → `app:timetable:gate set` → cron を登録 → `/health` が `ok` になることを確かめる
 
