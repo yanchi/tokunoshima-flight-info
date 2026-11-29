@@ -31,7 +31,7 @@ final class BoardTodayTest extends WebTestCase
 {
     use ResetsDatabaseSchema;
 
-    private const OFFICIAL_SENTENCE = '最新の運航状況は、日本航空（JAL）公式サイトでご確認ください。';
+    private const OFFICIAL_SENTENCE = '最新の運航状況は、ご利用の航空会社の公式サイトでご確認ください。';
 
     private KernelBrowser $client;
     private string $defaultTimezone;
@@ -200,6 +200,7 @@ final class BoardTodayTest extends WebTestCase
         );
         // The timetable time of a noted flight is not on the page.
         self::assertStringNotContainsString('15:00', $crawler->filter('.board')->text());
+        $this->assertNamesNoAirline();
     }
 
     public function testDayWithOnlyNotedFlightsPointsToTheNotedList(): void
@@ -234,6 +235,7 @@ final class BoardTodayTest extends WebTestCase
         self::assertSelectorTextContains('.message--warning', '最終取得から時間が経過しています');
         self::assertSelectorTextContains('.message--warning', '時刻表をしばらく取得できていません。'.self::OFFICIAL_SENTENCE);
         self::assertCount(1, $this->rows($crawler, 'table.flights'));
+        $this->assertNamesNoAirline();
     }
 
     public function testSuspendedDirectionShowsTheLastFetchButNoFlights(): void
@@ -383,5 +385,12 @@ final class BoardTodayTest extends WebTestCase
         return $scope->filter('tbody tr')->each(
             static fn (Crawler $row): array => $row->filter('th, td')->each(static fn (Crawler $c): string => $c->text()),
         );
+    }
+
+    private function assertNamesNoAirline(): void
+    {
+        $html = (string) $this->client->getResponse()->getContent();
+        self::assertStringNotContainsString('日本航空', $html);
+        self::assertStringNotContainsString('JAL', $html);
     }
 }

@@ -27,7 +27,7 @@ final class ErrorPagesTest extends WebTestCase
     use ResetsDatabaseSchema;
 
     private const DATE_HINT = '日付を指定した場合は、半角の数字で、年は4けた、月と日は2けたにして、ハイフン（-）でつなげてください（形の例：2026-01-05）。';
-    private const OFFICIAL_SENTENCE = '最新の運航状況は、日本航空（JAL）公式サイトでご確認ください。';
+    private const OFFICIAL_SENTENCE = '最新の運航状況は、ご利用の航空会社の公式サイトでご確認ください。';
 
     private KernelBrowser $client;
 
@@ -92,7 +92,7 @@ final class ErrorPagesTest extends WebTestCase
         self::assertSame('ページを表示できません', $crawler->filter('h1')->text());
         self::assertStringContainsString('時間をおいて、もう一度お試しください。', $crawler->filter('.error-message')->text());
         self::assertSame('エラーコード：500', $crawler->filter('.error-code')->text());
-        $this->assertCommonParts($crawler);
+        $this->assertCommonParts($crawler, $error->getAsString());
         self::assertStringNotContainsString('secret detail', $error->getAsString());
         self::assertStringNotContainsString('RuntimeException', $error->getAsString());
         self::assertStringNotContainsString('Foo.php', $error->getAsString());
@@ -172,7 +172,7 @@ final class ErrorPagesTest extends WebTestCase
         self::assertSame(Level::Info, $uncaught[0]->level);
     }
 
-    private function assertCommonParts(Crawler $crawler): void
+    private function assertCommonParts(Crawler $crawler, ?string $html = null): void
     {
         self::assertStringEndsWith('本日の発着便に戻る', $crawler->filter('.back-link a')->text());
         self::assertSame('/', $crawler->filter('.back-link a')->attr('href'));
@@ -180,5 +180,8 @@ final class ErrorPagesTest extends WebTestCase
         self::assertStringContainsString(self::OFFICIAL_SENTENCE, $crawler->filter('.official-notice')->text());
         self::assertStringContainsString('非公式サイトです', $crawler->filter('.site-footer')->text());
         self::assertCount(0, $crawler->filter('a[href*="jal.co.jp"]'));
+        $html ??= (string) $this->client->getResponse()->getContent();
+        self::assertStringNotContainsString('日本航空', $html);
+        self::assertStringNotContainsString('JAL', $html);
     }
 }
