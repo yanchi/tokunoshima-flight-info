@@ -122,14 +122,33 @@
 VPS の cron から、起動中のコンテナの中で実行する：
 
 ```cron
-# 例（間隔は未決定）。Go の判定の後に登録する。それまでは登録しない
-*/30 * * * * cd /opt/tokunoshima-flight-info && flock -n /tmp/tkn-sync.lock docker compose -f compose.prod.yml --env-file .env.production exec -T -u www-data app php bin/console app:timetable:sync 2>&1 | logger -t tkn-timetable-sync
+# 1日1回（運営者決定、2026-11-30。時刻は例）。時刻表を公開する手順の中で登録する。それまでは登録しない
+30 5 * * * cd /opt/tokunoshima-flight-info && flock -n /tmp/tkn-sync.lock docker compose -f compose.prod.yml --env-file .env.production exec -T -u www-data app php bin/console app:timetable:sync 2>&1 | logger -t tkn-timetable-sync
 ```
 
-- 同期のログ（JSON）は、コマンドの標準エラーに出る。上の例は VPS の syslog に流す。**保存先と保存期間は未決定**（`docs/data-source-verification.md` §2 手順 9）。
-- 間隔は、警告の閾値（既定 3 日）の半分以下にする（`docs/data-source-verification.md` §7 手順 7）。同期1回は最悪で約 240 秒かかる（`flock -n` で重なりを避ける）。ODPT の更新頻度・リクエスト制限との関係は、運営者が Go の判定のときに決める（未決定）。
-- パイプで `logger` に渡すと、同期の終了コード（取得失敗などで 1）は cron に届かない。終了コードの監視は未決定。
+- 同期のログ（JSON）は、コマンドの標準エラーに出る。上の例は VPS の syslog に流す。保存先は VPS の syslog、確認は週1回と画面の警告に気づいたとき（運営者決定、2026-11-30）。**保存期間は未決定**（`docs/data-source-verification.md` §2 手順 9）。
+- 間隔は1日1回で、警告の閾値（既定 3 日）の半分以下にする条件を満たす（`docs/data-source-verification.md` §7 手順 7）。同期1回は最悪で約 240 秒かかる（`flock -n` で重なりを避ける）。1日1回の呼び出しは、確認した呼び出し回数の上限（`docs/data-source-verification.md` §1）とガイドライン 2.2.2（更新の通知から1週間以内の反映）に収まる。
+- パイプで `logger` に渡すと、同期の終了コード（取得失敗などで 1）は cron に届かない。終了コードは監視せず、下記「監視」の `/health` で気づく。ただし、同期が失敗し始めてから `/health` が `stale` になるまで、警告の閾値（既定 3 日）かかる。
 - 手動コマンドも同じコンテナで：`dc exec -u www-data app php bin/console app:timetable:gate set ...`（`www-data` で実行する。root だと、ログやキャッシュが root 所有になる）。
+
+## 監視
+
+`.github/workflows/monitor.yml` が、1時間おきに `https://flight.isl-mentor.com/health` を呼び、200 でなければ（60秒おきに3回試して）実行を失敗にする。照合済みの期間の終わりの予告は、`.github/workflows/expiry-notice.yml` が1日1回（09:23 JST）確かめ、`expiring` なら失敗にする（予告を毎時の失敗にすると、14日間、他の異常が埋もれるため）。
+
+| `status` | HTTP | 意味と対応 |
+| --- | --- | --- |
+| `not_published` | 200 | 時刻表のゲートを設定していない。**この間は、同期の停止を検知しない** |
+| `ok` | 200 | 両方向とも公開中で、最終取得が警告の閾値以内 |
+| `expiring` | 200 | 照合済みの期間の終わりまで14日以内（運営者決定、2026-11-30）。次の期間を照合する（`docs/data-source-verification.md` §7「照合し直す流れ」） |
+| `stale` | 503 | 最終取得が警告の閾値を超えた。同期のログを見る |
+| `suspended` | 503 | ある方向の時刻表を出していない（ゲートから外れた、照合済みの期間が終わった、公開停止の閾値超過、未取得、閾値が無効など）。同期のログを見る |
+| `error` | 503 | DB を読めない |
+
+- 応答には方向ごとの状態と、最終取得からの経過秒数だけを出す。時刻表の内容は出さない。
+- コンテナの `HEALTHCHECK` は `/about` のまま（データが古いだけで再起動させないため）。
+- **限界（GitHub の公式文書、2026-11-30 確認）：** 定期実行は遅れることがあり、負荷が高いと実行されないこともある。公開リポジトリでは、60日間リポジトリに動きがないと定期実行が自動で止まる。通知の宛先は、文書によって「ワークフローを作った利用者」「cron の記述を最後に変えた利用者」と書かれている。**失敗の通知が運営者に届くことは未確認**。
+
+週1回の同期ログの確認のときに、2つのワークフローが止まっていないこと（Actions の画面の最後の実行日時）も見る。
 
 ## 公開前の確認
 
@@ -154,17 +173,19 @@ VPS の cron から、起動中のコンテナの中で実行する：
 ### 時刻表を公開する前（`app:timetable:gate set` より前）
 
 - [ ] `docs/data-source-verification.md` §7 手順 6 の判定が Go である（公式時刻表との照合）。**Go の前は、本番に `ODPT_CONSUMER_KEY` を設定しない。** Go の後の順序は、キーを設定してコンテナを作り直す → 同期を実行して時刻表を保存する → `app:timetable:gate set`
-- [ ] 本番イメージで golden test（`ComparedItemsHasherTest`）が通る（イメージには `tests/` を入れていない。CI の PHP 8.4 の実行結果で代える場合は、その旨を決める。未決定）
-- [ ] 同期のログの保存先・保存期間、cron の間隔を決めた（未決定）
+- [ ] 本番イメージで golden test（`ComparedItemsHasherTest`）が通る（イメージには `tests/` を入れていない。本番に出すイメージのコミットで、CI の `ComparedItemsHasherTest` が成功していることで代える。運営者決定、2026-11-30）
+- [ ] 同期のログの保存先・保存期間、cron の間隔を決めた（保存先は VPS の syslog、間隔は1日1回。運営者決定、2026-11-30。保存期間は未決定で、公開の条件にするかは運営者が決める）
+- [ ] 監視の失敗の通知が運営者に届くことを確かめた（確かめずに公開する場合は、運営者がそう決めたことを書く）
+- [ ] 順序：キーを設定 → 同期 → `app:timetable:gate set` → cron を登録 → `/health` が `ok` になることを確かめる
 
 ## 未決定（この手順でもまだ決めていない）
 
 - VPS の構成、ポート（8003 は例。運営者に未確認）
 - 自動デプロイ（SSH）を作るか
-- 同期の間隔、同期ログの保存先・保存期間、同期の終了コードの監視（`docs/data-source-verification.md` §2 手順 9）
+- 同期ログの保存期間（`docs/data-source-verification.md` §2 手順 9）
 - ODPT へ要求を送らずに、キーが消えたことを確かめる方法（同 手順 4）。「`ODPT_CONSUMER_KEY` を消す」は、確かめる方法が決まるまで、確認済みとは言えない
 - 1台・同じコンテナの前提が崩れたときの、ロックの保存先
-- `healthy` でなくなったことを知らせる監視（nginx・php-fpm が落ち続けた場合、コンテナは終了して再起動される（`exit-on-fatal`。スモークテストで確認）が、再起動を繰り返す間は 502 が続く）
+- `healthy` でなくなったことを知らせる監視（外からは下記「監視」の `/health` の定期実行で気づく。コンテナの `healthy` 自体を知らせる仕組みはない。nginx・php-fpm が落ち続けた場合、コンテナは終了して再起動される（`exit-on-fatal`。スモークテストで確認）が、再起動を繰り返す間は 502 が続く）
 - ホスト nginx のホスト名の固定（`trusted_hosts` はアプリ側の設定で、今は未設定）、コンテナのメモリの上限（`mem_limit`。必要な量は未確認）
 - GHCR に push するイメージは、CI のスモークテストで試したビルドとは別のビルド（ベースイメージのタグ `php:8.4.27` と `composer:2.9` は digest で固定していない）。試したイメージそのものを push する形にするかは未決定
 - GHCR の public なパッケージの、`org.opencontainers.image.source` ラベルでのリポジトリとの紐づけ（未確認）

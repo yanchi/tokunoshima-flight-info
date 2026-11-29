@@ -1,0 +1,32 @@
+name: Monitor
+
+# 公開中のサイトの死活と、時刻表の状態を外から確かめる（docs/deploy.md「監視」）。
+# 失敗に気づくのは GitHub の通知に頼る（運営者に届くことは未確認。docs/deploy.md「監視」）。
+on:
+  schedule:
+    # 毎時0分は GitHub の負荷が高く、遅れや取りこぼしが起きやすいので避ける
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  health:
+    name: Health check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      # デプロイ中の一時的な失敗で通知しないよう、間隔をあけて再試行する
+      - name: GET /health
+        run: |
+          for attempt in 1 2 3; do
+            rm -f body.json
+            code=$(curl -sS --max-time 20 -o body.json -w '%{http_code}' https://flight.isl-mentor.com/health) || code=000
+            echo "attempt ${attempt}: HTTP ${code}"
+            cat body.json 2>/dev/null || true
+            echo
+            [ "$code" = 200 ] && exit 0
+            [ "$attempt" = 3 ] || sleep 60
+          done
+          exit 1
