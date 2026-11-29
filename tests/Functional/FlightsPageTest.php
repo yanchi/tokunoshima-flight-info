@@ -29,7 +29,7 @@ final class FlightsPageTest extends WebTestCase
 {
     use ResetsDatabaseSchema;
 
-    private const OFFICIAL_SENTENCE = '最新の運航状況は、日本航空（JAL）公式サイトでご確認ください。';
+    private const OFFICIAL_SENTENCE = '最新の運航状況は、ご利用の航空会社の公式サイトでご確認ください。';
     private const OUTSIDE = '本サイトには表示できる便の情報がありません。'.self::OFFICIAL_SENTENCE;
 
     private KernelBrowser $client;
