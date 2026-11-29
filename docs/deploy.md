@@ -25,7 +25,7 @@
 
 - 設定は実環境変数だけで渡す（運営者決定、2026-11-19）。`.env.local`・`.env.prod.local`・`.env.local.php`（`composer dump-env`）はイメージに含めない。Git の `.env`（既定値だけ）は含まれる。
 - 本番のコンテナは1台。cron の同期と、運営者が手で実行するコマンド（`app:timetable:gate`・`app:timetable:purge`）は、同じコンテナの中で `docker compose exec` で実行する（ロックが `LOCK_DSN=flock` のファイルで、コンテナの外とは共有できないため。`docs/data-source-verification.md` §7 手順 7）。コンテナの中で cron のデーモンは動かさず、VPS の cron から `exec` する。**「1台」「cron は `docker compose exec`」は、私が決めた前提で、運営者に未確認。**
-- ほかのサービスと同じ VPS に同居する可能性があるので、ホスト nginx の 80/443 には手を付けず、このサイトは `127.0.0.1` の空きポートだけを使う。**VPS の構成、DOMAIN、ポートは運営者に未確認。**
+- ほかのサービスと同じ VPS に同居する可能性があるので、ホスト nginx の 80/443 には手を付けず、このサイトは `127.0.0.1` の空きポートだけを使う。DOMAIN は `flight.isl-mentor.com`（運営者決定、2026-11-27。DNS は未設定。2026-11-30 に名前が引けないことを確認）。**VPS の構成とポートは運営者に未確認。**
 - 今は本番のみで、ステージングは作らない（運営者決定、2026-11-19）。
 - 自動デプロイ（GitHub Actions から SSH）は作らない。CI は、全 PR でスモークテスト、`main` で GHCR へのイメージの push（コミット SHA のタグ）までを行う。VPS への反映は手で行う（次の PR で自動化するかは未決定）。
 
@@ -64,7 +64,7 @@
    install -D -m 644 error-5xx.html static/error-5xx.html
    ```
 
-3. イメージの取得：`main` の CI が GHCR に push したイメージを pull する。パッケージは最初は private。**どちらにするかは未決定**（推奨：イメージには公開リポジトリのコードだけが入り、秘密も ODPT のデータも入らない（`.dockerignore`）ので、パッケージを public にして VPS に認証情報を置かない。private のままなら、VPS で `docker login ghcr.io` する読み取り専用のトークンが要る）。
+3. イメージの取得：`main` の CI が GHCR に push したイメージを pull する。パッケージは public で、VPS に認証情報を置かずに pull できる（2026-11-27 の初回デプロイで確認。2026-11-30 にも匿名で取得できることを確認）。イメージには公開リポジトリのコードだけが入り、秘密も ODPT のデータも入らない（`.dockerignore`）。
 4. 起動：`docker compose -f compose.prod.yml --env-file .env.production up -d --wait`。entrypoint が `bin/release` を実行し、失敗するとコンテナは止まる（`restart: unless-stopped` なので再起動を繰り返す。`docker compose logs app` で原因を見る）。この時点では、VPS 自身から `curl http://127.0.0.1:<APP_PORT>/about` で見られるだけで、外からは見えない。
 5. 「Phase 1 MVP を一般に公開する前」の確認（下記）のうち、127.0.0.1 で確かめられるものを済ませる。
 6. **公開する手順（確認が済んだ後に行う）**：DNS の A レコードを VPS に向け、ホスト nginx の vhost を入れて certbot を実行する。この時点で、サイトはインターネットから見える。HTTPS 経由でしか確かめられない項目（下記）は、この後でないと確かめられない。その間の外からのアクセスをどう扱うか（運営者の接続元だけを vhost で許可する、など）は**未決定**。
@@ -137,19 +137,19 @@ VPS の cron から、起動中のコンテナの中で実行する：
 
 **DNS を向けて certbot を実行した時点で、サイトはインターネットから見える。** Phase 1 MVP の確認が済むまでの間、外からのアクセスをどう扱うか（確認が済むまで DNS を向けない、ホスト nginx で接続元を制限する、など）は**未決定**。決めるまでは、DNS と certbot を、確認が済んだ後に行う。
 
-スモークテスト（`scripts/verify-prod.sh`、CI で毎回）が確かめること：設定が空・`APP_ENV` が prod でないときにコンテナが起動しない、起動して healthy になる、各ページが 200・不正な日付が 400、404 の画面に例外が出ない、`.env` などが配信されない、`APP_ENV`・`SYMFONY_TRUSTED_PROXIES` が PHP に届く、SQLite のファイルが www-data 所有で migrate 済み、再起動しても起動する。**本番の VPS・ホスト nginx・実際のメール送信は確かめていない。**
+スモークテスト（`scripts/verify-prod.sh`、CI で毎回）が確かめること：設定が空・`APP_ENV` が prod でないときにコンテナが起動しない、起動して healthy になる、各ページが 200・不正な日付が 400、404 の画面に例外が出ない、`.env` などが配信されない、`APP_ENV`・`SYMFONY_TRUSTED_PROXIES` が PHP に届く、SQLite のファイルが www-data 所有で migrate 済み、再起動しても起動する。**スモークテストは、本番の VPS・ホスト nginx・実際のメール送信を確かめない。**
 
 ### Phase 1 MVP を一般に公開する前（`docs/data-source-verification.md` §10 の 8）
 
-- [ ] 本番のコンテナが、本番と同じ環境変数で healthy になっている
-- [ ] 本番のコンテナから `/contact` で実際に 1 通送り、運営者の受信先に届く（VPS からさくらの 587 番ポートに届くかは未確認）
-- [ ] 本番で 400・404・405・500 の画面に例外の内容が出ず、非公式の旨・公式運航情報の案内文（JAL へのリンク・URL なし）・ODPT のクレジットが出る（500 は `docs/data-source-verification.md` の Issue #34 の項）
+- [x] 本番のコンテナが、本番と同じ環境変数で healthy になっている（2026-11-30 確認。コミット `4fa0b5a` のイメージ。`APP_ENV=prod`、`APP_DEBUG=0`、`ODPT_CONSUMER_KEY` は空。問い合わせの差出人は下記の切り替え前のもの）
+- [x] 本番のコンテナから `/contact` で実際に 1 通送り、運営者の受信先に届く（2026-11-27 の初回デプロイで 1 通届いた。差出人を切り替えた後は、もう一度確かめる）
+- [ ] 本番で 400・404・405・500 の画面に例外の内容が出ず、非公式の旨・公式運航情報の案内文（JAL へのリンク・URL なし）・ODPT のクレジットが出る（500 は `docs/data-source-verification.md` の Issue #34 の項）。400・404・405 は 2026-11-30 に VPS の `127.0.0.1` で確認した。**500 は本番で未確認**
 - [ ] ホスト nginx の 502・503・504 で、静的な日本語の画面が返る（下記「502・503・504 の画面」。文言は運営者が確認済み。vhost を置いた後、certbot の前に確かめる）
 - [ ] （DNS・certbot の後でないと確かめられない）ホスト nginx 経由で、HTTPS で表示され、`/contact` の送信回数の枠が利用者ごとに分かれる（接続元が区別される）
 - [ ] `/contact` の文言を運営者が確認した
 - [ ] 問い合わせの差出人の切り替え（下記）が済んでいる、または時期を運営者が決めた（未決定）
-- [ ] マイグレーションを本番の DB に初めて実行するとき、中断条件（`Version20261112045922` は、1日単位でない行があると中断する）に当たらない
-- [ ] 本番の `timetable_gate_version` が空：`dc exec -T app sqlite3 /var/www/html/var/data/tkn.db "select count(*) from timetable_gate_version"` が 0（確認専用のコマンドは作っていない）
+- [x] マイグレーションを本番の DB に初めて実行するとき、中断条件（`Version20261112045922` は、1日単位でない行があると中断する）に当たらない（2026-11-27 の初回デプロイでコンテナが healthy になった。`bin/release` が失敗すると起動しない）
+- [x] 本番の `timetable_gate_version` が空：`dc exec -T app sqlite3 /var/www/html/var/data/tkn.db "select count(*) from timetable_gate_version"` が 0（確認専用のコマンドは作っていない。2026-11-30 に 0 を確認）
 
 ### 時刻表を公開する前（`app:timetable:gate set` より前）
 
@@ -159,8 +159,7 @@ VPS の cron から、起動中のコンテナの中で実行する：
 
 ## 未決定（この手順でもまだ決めていない）
 
-- DOMAIN、VPS の構成、ポート（8003 は例。運営者に未確認）
-- GHCR のパッケージを public にするか
+- VPS の構成、ポート（8003 は例。運営者に未確認）
 - 自動デプロイ（SSH）を作るか
 - 同期の間隔、同期ログの保存先・保存期間、同期の終了コードの監視（`docs/data-source-verification.md` §2 手順 9）
 - ODPT へ要求を送らずに、キーが消えたことを確かめる方法（同 手順 4）。「`ODPT_CONSUMER_KEY` を消す」は、確かめる方法が決まるまで、確認済みとは言えない
@@ -168,12 +167,12 @@ VPS の cron から、起動中のコンテナの中で実行する：
 - `healthy` でなくなったことを知らせる監視（nginx・php-fpm が落ち続けた場合、コンテナは終了して再起動される（`exit-on-fatal`。スモークテストで確認）が、再起動を繰り返す間は 502 が続く）
 - ホスト nginx のホスト名の固定（`trusted_hosts` はアプリ側の設定で、今は未設定）、コンテナのメモリの上限（`mem_limit`。必要な量は未確認）
 - GHCR に push するイメージは、CI のスモークテストで試したビルドとは別のビルド（ベースイメージのタグ `php:8.4.27` と `composer:2.9` は digest で固定していない）。試したイメージそのものを push する形にするかは未決定
-- GHCR のパッケージを public にした場合の、`org.opencontainers.image.source` ラベルでのリポジトリとの紐づけ（未確認）
+- GHCR の public なパッケージの、`org.opencontainers.image.source` ラベルでのリポジトリとの紐づけ（未確認）
 - `sh` の `bin/release` と entrypoint が、本番のイメージ（Alpine の busybox）で動くことは、スモークテストで確かめた。VPS 上の実行ユーザーと権限は未確認
 
 ## 問い合わせの差出人を本サイト専用のアドレスにする（Issue #45）
 
-開発の間は、isl-mentor と同じさくらのアドレスと認証情報を使い回している（運営者決定、2026-11-19）。兄弟サイトとはデプロイを独立させる方針（CLAUDE.md §1）なので、公開前に切り替える。コードは変えない。
+開発の間と、公開前の今の本番では、isl-mentor と同じさくらのアドレスと認証情報を使い回している（運営者決定、2026-11-19）。兄弟サイトとはデプロイを独立させる方針（CLAUDE.md §1）なので、公開前に切り替える。コードは変えない。
 
 1. さくらのコントロールパネルで、本サイト専用の送信用アドレスを作る。
 2. VPS の `.env.production` の `MAILER_DSN` と `CONTACT_FROM` を、そのアドレスと認証情報に差し替え、`dc up -d` でコンテナを作り直す（環境変数は、作り直さないと変わらない。このとき entrypoint が `bin/release` を実行する）。
