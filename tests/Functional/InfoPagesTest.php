@@ -110,6 +110,13 @@ final class InfoPagesTest extends WebTestCase
         self::assertSelectorExists('.official-notice a[href="/contact"]');
     }
 
+    public function testAboutStatesHowOftenTheTimetableIsFetched(): void
+    {
+        $this->client->request('GET', '/about');
+
+        self::assertSelectorTextContains('[aria-labelledby="about-policy"]', '時刻表は1日1回取得します。');
+    }
+
     public function testAboutLinksToTheContactForm(): void
     {
         $this->client->request('GET', '/about');

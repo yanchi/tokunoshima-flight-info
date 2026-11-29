@@ -136,6 +136,8 @@ ok 'GET /' "$(code "$BASE/")" '200'
 ok 'GET /about' "$(code "$BASE/about")" '200'
 ok 'GET /sources' "$(code "$BASE/sources")" '200'
 ok 'GET /contact' "$(code "$BASE/contact")" '200'
+# Nothing is published on a fresh database, so the health check is 200.
+ok 'GET /health' "$(code "$BASE/health")" '200'
 ok 'GET /flights?date=bad -> 400' "$(code "$BASE/flights?date=bad")" '400'
 
 echo '== no leaks'
