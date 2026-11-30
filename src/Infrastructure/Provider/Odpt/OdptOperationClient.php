@@ -89,6 +89,11 @@ final readonly class OdptOperationClient
             throw new OperationFetchFailed(\sprintf('ODPT operation request (%s) failed or timed out without a usable response.', $direction->value));
         }
 
+        // Decoded as arrays, "{}" would look like an empty list of records.
+        if (!str_starts_with(ltrim($content), '[')) {
+            throw new OperationFetchFailed(\sprintf('ODPT operation response (%s) is not a JSON array.', $direction->value), true);
+        }
+
         try {
             return json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
         } catch (\JsonException) {

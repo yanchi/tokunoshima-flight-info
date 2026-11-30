@@ -129,6 +129,11 @@ final class RefreshFlightOperationsTest extends TestCase
 
         self::assertFalse($report->isSuccessful());
         self::assertSame([], $provider->requested);
+        foreach (Direction::cases() as $direction) {
+            $attempt = $this->store->findAttempt($direction);
+            self::assertSame(OperationAttemptResult::Failed, $attempt?->result);
+            self::assertSame('settings are invalid', $attempt->reason);
+        }
     }
 
     public function testNeitherLogsNorRecordsTheContentOfFlightsOrExceptionMessages(): void

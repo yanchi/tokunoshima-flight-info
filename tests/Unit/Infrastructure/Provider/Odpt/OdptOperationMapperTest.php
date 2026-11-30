@@ -91,18 +91,46 @@ final class OdptOperationMapperTest extends TestCase
     }
 
     /**
+     * Every row of spec.md 「状態の対応表」, written out apart from the mapper.
+     *
      * @return iterable<string, array{string, OperationStatus}>
      */
     public static function statuses(): iterable
     {
-        yield 'cancelled' => ['odpt.FlightStatus:Cancelled', OperationStatus::Cancelled];
-        yield 'on time' => ['odpt.FlightStatus:OnTime', OperationStatus::OnTime];
-        yield 'diverted' => ['odpt.FlightStatus:Diverted', OperationStatus::Diverted];
-        yield 'other' => ['odpt.FlightStatus:Other', OperationStatus::Other];
-        yield 'unknown' => ['odpt.FlightStatus:Unknown', OperationStatus::Unrecognised];
-        yield 'yesterday' => ['odpt.FlightStatus:Yesterday', OperationStatus::Unrecognised];
+        yield 'Cancelled' => ['odpt.FlightStatus:Cancelled', OperationStatus::Cancelled];
+        yield 'Delayed' => ['odpt.FlightStatus:Delayed', OperationStatus::Delayed];
+        yield 'WeatherCheck' => ['odpt.FlightStatus:WeatherCheck', OperationStatus::WeatherCheck];
+        yield 'NewTime' => ['odpt.FlightStatus:NewTime', OperationStatus::NewTime];
+        yield 'Indefinite' => ['odpt.FlightStatus:Indefinite', OperationStatus::Indefinite];
+        yield 'PostponedTomorrow' => ['odpt.FlightStatus:PostponedTomorrow', OperationStatus::PostponedTomorrow];
+        yield 'Diverted' => ['odpt.FlightStatus:Diverted', OperationStatus::Diverted];
+        yield 'DestinationChanged' => ['odpt.FlightStatus:DestinationChanged', OperationStatus::DestinationChanged];
+        yield 'BadWeather' => ['odpt.FlightStatus:BadWeather', OperationStatus::BadWeather];
+        yield 'Adjusting' => ['odpt.FlightStatus:Adjusting', OperationStatus::Adjusting];
+        yield 'LateArrival' => ['odpt.FlightStatus:LateArrival', OperationStatus::LateArrival];
+        yield 'Maintenance' => ['odpt.FlightStatus:Maintenance', OperationStatus::Maintenance];
+        yield 'ExtraFlight' => ['odpt.FlightStatus:ExtraFlight', OperationStatus::ExtraFlight];
+        yield 'OnTime' => ['odpt.FlightStatus:OnTime', OperationStatus::OnTime];
+        yield 'EstimatedDeparture' => ['odpt.FlightStatus:EstimatedDeparture', OperationStatus::EstimatedDeparture];
+        yield 'EstimatedArrival' => ['odpt.FlightStatus:EstimatedArrival', OperationStatus::EstimatedArrival];
+        yield 'CheckIn' => ['odpt.FlightStatus:CheckIn', OperationStatus::CheckIn];
+        yield 'StopCheckIn' => ['odpt.FlightStatus:StopCheckIn', OperationStatus::StopCheckIn];
+        yield 'CheckInClose' => ['odpt.FlightStatus:CheckInClose', OperationStatus::CheckInClose];
+        yield 'NowBoarding' => ['odpt.FlightStatus:NowBoarding', OperationStatus::NowBoarding];
+        yield 'FinalCall' => ['odpt.FlightStatus:FinalCall', OperationStatus::FinalCall];
+        yield 'BoardingComplete' => ['odpt.FlightStatus:BoardingComplete', OperationStatus::BoardingComplete];
+        yield 'LeftGate' => ['odpt.FlightStatus:LeftGate', OperationStatus::LeftGate];
+        yield 'Takeoff' => ['odpt.FlightStatus:Takeoff', OperationStatus::Takeoff];
+        yield 'InAir' => ['odpt.FlightStatus:InAir', OperationStatus::InAir];
+        yield 'Departed' => ['odpt.FlightStatus:Departed', OperationStatus::Departed];
+        yield 'Landed' => ['odpt.FlightStatus:Landed', OperationStatus::Landed];
+        yield 'Arrived' => ['odpt.FlightStatus:Arrived', OperationStatus::Arrived];
+        yield 'BaggageAvailable' => ['odpt.FlightStatus:BaggageAvailable', OperationStatus::BaggageAvailable];
+        yield 'Other' => ['odpt.FlightStatus:Other', OperationStatus::Other];
+        yield 'Unknown' => ['odpt.FlightStatus:Unknown', OperationStatus::Unrecognised];
+        yield 'Yesterday' => ['odpt.FlightStatus:Yesterday', OperationStatus::Unrecognised];
         yield 'a new value' => ['odpt.FlightStatus:SomethingNew', OperationStatus::Unrecognised];
-        yield 'another prefix' => ['Cancelled', OperationStatus::Unrecognised];
+        yield 'without the prefix' => ['Cancelled', OperationStatus::Unrecognised];
     }
 
     #[DataProvider('statuses')]
@@ -111,6 +139,21 @@ final class OdptOperationMapperTest extends TestCase
         $flight = self::map(Direction::Departure, [FictionalOdptOperation::departure(['odpt:flightStatus' => $value])])->operations[0];
 
         self::assertSame($expected, $flight->status);
+    }
+
+    public function testEveryStatusCaseHasARow(): void
+    {
+        $covered = array_unique(array_column([...self::statuses()], 1), \SORT_REGULAR);
+
+        self::assertCount(\count(OperationStatus::cases()), $covered);
+    }
+
+    public function testAnArrivalElsewhereFails(): void
+    {
+        $this->expectException(OperationFetchFailed::class);
+        $this->expectExceptionMessage('odpt:arrivalAirport');
+
+        self::map(Direction::Arrival, [FictionalOdptOperation::arrival(['odpt:arrivalAirport' => 'odpt.Airport:ZZZ'])]);
     }
 
     public function testAnEmptyResponseGivesAnEmptySnapshot(): void

@@ -148,6 +148,19 @@ final class SqliteOperationStoreTest extends TestCase
         self::assertNull($this->store->findAttempt(Direction::Arrival));
     }
 
+    public function testPruneDeletesFetchRecordsOfOtherDays(): void
+    {
+        $this->store->replace(FictionalOperation::snapshot(), self::now());
+        // 00:00 JST of the 16th, and the last second of the 15th.
+        $this->store->saveAttempt(new OperationAttempt(Direction::Departure, new \DateTimeImmutable('2026-11-15T15:00:00+00:00'), OperationAttemptResult::Ok, 7));
+        $this->store->saveAttempt(new OperationAttempt(Direction::Arrival, new \DateTimeImmutable('2026-11-15T14:59:59+00:00'), OperationAttemptResult::Ok, 7));
+
+        $this->store->prune(self::today());
+
+        self::assertNotNull($this->store->findAttempt(Direction::Departure));
+        self::assertNull($this->store->findAttempt(Direction::Arrival));
+    }
+
     private static function now(): \DateTimeImmutable
     {
         return new \DateTimeImmutable(self::NOW);

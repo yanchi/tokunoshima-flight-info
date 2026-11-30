@@ -33,7 +33,7 @@ interface OperationStoreInterface
     public function findAttempt(Direction $direction): ?OperationAttempt;
 
     /**
-     * Deletes every snapshot that is not of the given day.
+     * Deletes every snapshot and fetch record that is not of the given day.
      *
      * @return int number of snapshots deleted
      */

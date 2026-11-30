@@ -28,7 +28,7 @@ serviceDate（JST）、direction、fetchedAt（要求の開始時刻、UTC）、
 finishedAt、result（ok / empty / invalid / failed）、count、reason（位置と項目名だけで、値は含めない）、omittedFreeText（社名で表示しない件数）。
 
 ## 削除
-- `app:operation:prune` と、毎回の取得の最初に、serviceDate が今日でないものを消す。
+- `app:operation:prune` と、毎回の取得の最初に、serviceDate が今日でないものを消す。OperationAttempt も、終了した日（JST）が今日でないものは消す（件数は提供元のデータから作った値のため）。
 - `app:timetable:purge` は運航情報もすべて消す（FR-022）。
 
 ## 方向の表示状態

@@ -140,6 +140,13 @@ final readonly class SqliteOperationStore implements OperationStoreInterface
         }
         $this->prepare();
 
+        // The fetch records hold no flight, but their counts come from the
+        // source's data, so they are kept for the day only as well (FR-020).
+        $this->connection->executeStatement('DELETE FROM operation_attempt WHERE finished_at < ? OR finished_at >= ?', [
+            self::formatUtc($today->toDateTime()),
+            self::formatUtc($today->addDays(1)->toDateTime()),
+        ]);
+
         return (int) $this->connection->executeStatement('DELETE FROM operation_snapshot WHERE service_date <> ?', [$today->toString()]);
     }
 
@@ -196,8 +203,8 @@ final readonly class SqliteOperationStore implements OperationStoreInterface
             'estimatedTime' => $operation->estimatedTime,
             'summaryJa' => $operation->summaryJa,
             'textJa' => $operation->textJa,
-            'generatedAt' => $operation->generatedAt->format(self::INSTANT_FORMAT),
-            'validUntil' => $operation->validUntil->format(self::INSTANT_FORMAT),
+            'generatedAt' => self::formatUtc($operation->generatedAt),
+            'validUntil' => self::formatUtc($operation->validUntil),
         ];
     }
 

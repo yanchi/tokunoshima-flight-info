@@ -98,9 +98,20 @@ final class OdptOperationClientTest extends TestCase
         self::assertNull($failure->getPrevious());
     }
 
-    public function testInvalidJsonIsAnInvalidResponse(): void
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidResponses(): iterable
     {
-        $failure = self::failureOf(self::client(new MockHttpClient([new MockResponse('<html>')])));
+        yield 'not JSON' => ['<html>'];
+        yield 'an object, not an empty list' => ['{}'];
+        yield 'truncated list' => ['[{'];
+    }
+
+    #[DataProvider('invalidResponses')]
+    public function testABodyThatIsNotAJsonArrayIsAnInvalidResponse(string $body): void
+    {
+        $failure = self::failureOf(self::client(new MockHttpClient([new MockResponse($body)])));
 
         self::assertTrue($failure->invalidResponse);
     }

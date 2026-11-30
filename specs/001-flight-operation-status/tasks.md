@@ -96,12 +96,12 @@ description: "当日の運航状況の表示（Phase 2）のタスク"
 - [ ] T033 [US3] `src/Application/UseCase/CheckOperationHealth.php` を作り、`src/Presentation/Controller/HealthController.php` に追加する
 - [ ] T034 [P] [US3] `src/Application/UseCase/PurgeTimetableData.php` と `src/Command/PurgeTimetableDataCommand.php`：運航情報もすべて消す（FR-022）。時刻表と運航情報のロックを両方取る。片方の失敗を成功と報告しない。`tests/Integration/Command/PurgeTimetableDataCommandTest.php` を直す
 - [ ] T035 [P] [US3] `src/Command/CheckDeployConfigCommand.php`：有効なときに、数値の設定が不正、`ODPT_CONSUMER_KEY` が空、`OPERATION_DATABASE_URL` が時刻表の DB と同じファイル、のいずれかなら失敗する。テストを追加する
-- [ ] T036 [US3] `compose.prod.yml`（環境変数4つ。`OPERATION_STATUS_ENABLED` は既定で空、`var/operation` は tmpfs）と `docker/production/entrypoint.sh`（`var/operation` を作り、www-data の所有にする）
+- [ ] T036 [US3] `compose.prod.yml`（環境変数4つ。`OPERATION_STATUS_ENABLED` は既定で空、`var/operation` は tmpfs）と `docker/production/entrypoint.sh`（`var/operation` を作り、www-data の所有にする。root で作られたディレクトリは www-data が読めない）
 - [ ] T037 [US3] `scripts/verify-prod.sh`：本番相当で、既定が無効、`var/operation` が tmpfs、DB ファイルがバックアップの対象（`tkn.db`）と別、www-data が書ける、を確かめる
 
 ## Phase 6: Polish & Cross-Cutting
 
-- [ ] T038 [P] `docs/deploy.md`：環境変数、cron（`app:operation:sync` 2分ごと、`app:operation:prune` 10分ごと、`flock` は時刻表と別。**Go 判定の後に登録**）、デプロイで両方の cron を止めて戻す、停止の手順（設定を消してコンテナを作り直す。停止の後も `app:operation:prune` の cron は残す）、`/health` の読み方
+- [ ] T038 [P] `docs/deploy.md`：環境変数、cron（`app:operation:sync` 2分ごと、`app:operation:prune` 10分ごと、`flock -n` は2つのコマンドの両方に、時刻表と別のファイルで付ける。`-u www-data` で実行する。**Go 判定の後に登録**）、デプロイで両方の cron を止めて戻す、停止の手順（設定を消してコンテナを作り直す。停止の後も `app:operation:prune` の cron は残す）、`/health` の読み方
 - [ ] T039 [P] `docs/data-source-verification.md`：§2「許諾終了時の削除」に運航情報を加える（cron、purge、tmpfs）。§8 の未決（同期間隔、鮮度、失敗時の表示、状態の対応）を spec.md への参照で更新する。§10 の「運航状況の自動公開に必要なもの」を FR-027 に合わせる。判定は No-Go のまま
 - [ ] T040 [P] `README.md` に、手元で運航状況を確かめる方法と、翌日の削除を書く
 - [ ] T041 quickstart.md の自動テストと手順を通し、食い違いがあれば quickstart.md を直す

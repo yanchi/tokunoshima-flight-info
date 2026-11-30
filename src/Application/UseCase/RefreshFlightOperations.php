@@ -49,6 +49,10 @@ final readonly class RefreshFlightOperations
 
         if (!$this->freshnessPolicy->isValid()) {
             $this->logger->error('Operation status settings are invalid; nothing is fetched.');
+            // So that the last "ok" record does not stay as the latest one.
+            foreach (Direction::cases() as $direction) {
+                $this->record($direction, OperationAttemptResult::Failed, reason: 'settings are invalid');
+            }
 
             return new OperationRefreshReport(true, Direction::cases(), $pruneFailed);
         }
