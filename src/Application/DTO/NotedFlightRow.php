@@ -20,11 +20,17 @@ final readonly class NotedFlightRow
         public AirportCode $origin,
         public AirportCode $destination,
         public string $note,
+        public ?RowOperation $operation = null,
     ) {
     }
 
+    public function withOperation(RowOperation $operation): self
+    {
+        return new self($this->flightNumber, $this->origin, $this->destination, $this->note, $operation);
+    }
+
     /**
-     * Timetable only, so never on time (CLAUDE.md §6).
+     * The status without operation data: never on time (CLAUDE.md §6).
      */
     public function status(): FlightStatus
     {

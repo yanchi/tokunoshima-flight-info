@@ -56,17 +56,17 @@ description: "当日の運航状況の表示（Phase 2）のタスク"
 **Independent Test**: 架空の運航情報を保存し、`/` に状況と時刻が出る。有効期限内のものだけが出る（期限の判定はこの段で入れる）。
 
 ### テスト
-- [ ] T017 [P] [US1] `tests/Unit/Application/UseCase/GetDailyFlightsOperationTest.php`：便名の一致（複数便名）と区間で1対1だけ結び付ける、時刻は使わない、複数の当たり・区間違い・相手側の空港なしは結び付けず行は「運航状況未確認」、備考のある便にも結び付く、運航情報だけの便は別枠、翌日以降には出さない、期限切れ・前日の serviceDate は出さない。方向の期限は便の中で最も早いもの
-- [ ] T018 [P] [US1] `tests/Unit/Presentation/Twig/OperationLabelTest.php`：spec.md の対応表の全行を、出発と到着の両方で確かめる（到着の「出発地で〜」、`Estimated*` は「出発前」「到着前」、`Other` は「その他」、未知は「状況不明」、状態なしは「運航状況未確認」）
-- [ ] T019 [P] [US1] `tests/Unit/Application/Operation/FreeTextPolicyTest.php`：概要か理由に「日本航空」「日本エアコミューター」「JAL」「JAC」（全角・小文字を含む）があれば全部出さない、前後に英字がある語は当たりにしない、`JL` の便名は当たりにしない、`ja` がなければ出さない
-- [ ] T020 [P] [US1] `tests/Functional/BoardOperationTest.php`：spec.md の User Story 1 の受け入れシナリオ 1〜7。社名を含まない画面であること、HTML の中身は自由記述をエスケープすること。運航情報の取得日時と取得元が、時刻表の「最終取得」「取得元」とは別の行に出ること（時刻表が未取得の場合も）
+- [X] T017 [P] [US1] `tests/Unit/Application/UseCase/GetDailyFlightsOperationTest.php`：便名の一致（複数便名）と区間で1対1だけ結び付ける、時刻は使わない、複数の当たり・区間違い・相手側の空港なしは結び付けず行は「運航状況未確認」、備考のある便にも結び付く、運航情報だけの便は別枠、翌日以降には出さない、期限切れ・前日の serviceDate は出さない。方向の期限は便の中で最も早いもの
+- [X] T018 [P] [US1] `tests/Unit/Presentation/Twig/OperationLabelTest.php`：spec.md の対応表の全行を、出発と到着の両方で確かめる（到着の「出発地で〜」、`Estimated*` は「出発前」「到着前」、`Other` は「その他」、未知は「状況不明」、状態なしは「運航状況未確認」）
+- [X] T019 [P] [US1] `tests/Unit/Application/Operation/FreeTextPolicyTest.php`：概要か理由に「日本航空」「日本エアコミューター」「JAL」「JAC」（全角・小文字を含む）があれば全部出さない、前後に英字がある語は当たりにしない、`JL` の便名は当たりにしない、`ja` がなければ出さない
+- [X] T020 [P] [US1] `tests/Functional/BoardOperationTest.php`：spec.md の User Story 1 の受け入れシナリオ 1〜7。社名を含まない画面であること、HTML の中身は自由記述をエスケープすること。運航情報の取得日時と取得元が、時刻表の「最終取得」「取得元」とは別の行に出ること（時刻表が未取得の場合も）
 
 ### 実装
-- [ ] T021 [P] [US1] `src/Application/Operation/FreeTextPolicy.php`（research.md R6）。出さない場合の文言は「提供元の説明は表示していません。ご利用の航空会社の公式サイトでご確認ください。」。出さなかった件数だけを `OperationAttempt.omittedFreeText` に記録するよう `RefreshFlightOperations` を直す
-- [ ] T022 [P] [US1] `src/Presentation/Twig/FlightBoardExtension.php` に、`OperationStatus` と発着方向から文言を返す関数を追加する。今の `FlightStatus` の関数は変えない
-- [ ] T023 [US1] `src/Application/DTO/` の `FlightRow`、`NotedFlightRow`、`DailyFlightBoard` に運航情報（行ごと、運航情報だけの便、方向の表示状態 `disabled|available|none|expired`、生成時刻、有効期限）を持たせる。時刻表が表示できない状態でも運航情報だけの便を持てるよう、`DailyFlightBoard` の不変条件を直す
-- [ ] T024 [US1] `src/Application/UseCase/GetDailyFlights.php`：当日だけ運航情報を読み、data-model.md「結び付け」のとおりに結び付ける。運航情報の読み出しの失敗は時刻表の表示に影響させず、`none` と同じにして例外のクラス名とエラーコードだけを記録する（テストで確かめる）
-- [ ] T025 [US1] `templates/board/_board.html.twig` と `public/styles/app.css`：contracts/ui.md の配置（列を増やさない。状況の欄に「運航情報の予定 HH:MM」「見込み HH:MM」、自由記述は行の下）、「運航情報の生成時刻」「運航情報の有効期限」「運航情報の取得日時」「運航情報の取得元」（公共交通オープンデータセンター）、「時刻表の一覧にない運航情報」の枠、時刻表が出せないときの「本日の運航情報」（説明「時刻表は表示できません。以下は、時刻表と照合していない運航情報です。」）、`data-operation-value` と `data-operation-expires-in`
+- [X] T021 [P] [US1] `src/Application/Operation/FreeTextPolicy.php`（research.md R6）。出さない場合の文言は「提供元の説明は表示していません。ご利用の航空会社の公式サイトでご確認ください。」。出さなかった件数だけを `OperationAttempt.omittedFreeText` に記録するよう `RefreshFlightOperations` を直す
+- [X] T022 [P] [US1] `src/Presentation/Twig/FlightBoardExtension.php` に、`OperationStatus` と発着方向から文言を返す関数を追加する。今の `FlightStatus` の関数は変えない
+- [X] T023 [US1] `src/Application/DTO/` の `FlightRow`、`NotedFlightRow`、`DailyFlightBoard` に運航情報（行ごと、運航情報だけの便、方向の表示状態 `disabled|available|none|expired`、生成時刻、有効期限）を持たせる。時刻表が表示できない状態でも運航情報だけの便を持てるよう、`DailyFlightBoard` の不変条件を直す
+- [X] T024 [US1] `src/Application/UseCase/GetDailyFlights.php`：当日だけ運航情報を読み、data-model.md「結び付け」のとおりに結び付ける。運航情報の読み出しの失敗は時刻表の表示に影響させず、`none` と同じにして例外のクラス名とエラーコードだけを記録する（テストで確かめる）
+- [X] T025 [US1] `templates/board/_board.html.twig` と `public/styles/app.css`：contracts/ui.md の配置（列を増やさない。状況の欄に「運航情報の予定 HH:MM」「見込み HH:MM」、自由記述は行の下）、「運航情報の生成時刻」「運航情報の有効期限」「運航情報の取得日時」「運航情報の取得元」（公共交通オープンデータセンター）、「時刻表の便と結び付けていない運航情報」の枠、時刻表が出せないときの「本日の運航情報」（説明「時刻表は表示できません。以下は、時刻表と照合していない運航情報です。」）、`data-operation-value` と `data-operation-expires-in`
 
 **Checkpoint**: 手元で実データを表示できる
 
@@ -76,10 +76,10 @@ description: "当日の運航状況の表示（Phase 2）のタスク"
 
 **Independent Test**: 取得失敗と期限切れを起こし、状況と時刻が消えて案内に置き換わる。US1 と同じ PR（2）で出す。
 
-- [ ] T026 [P] [US2] `tests/Functional/BoardOperationStaleTest.php`：spec.md の User Story 2 の受け入れシナリオ 1、2、4〜7（開いた画面の 3 は T030）。「方向ごとの状態と表示」の全行
-- [ ] T027 [US2] `templates/board/_board.html.twig`：`none` は「運航情報を取得できません」＋「更新停止／要公式確認」、`expired` は「最終取得から時間が経過しています」＋「更新停止／要公式確認」、どちらも公式運航情報の案内文を続ける
-- [ ] T028 [US2] `templates/board/_board.html.twig`、`templates/info/about.html.twig`、`templates/info/sources.html.twig`：有効なときだけ、contracts/ui.md の承認済みの文言に差し替える（無効なら今のまま。FR-011）。`/about` の「時刻表しかない便は…」は残す
-- [ ] T029 [US2] 運航状況を含みうる応答（有効なときの `/` と `/flights` の当日）に `Cache-Control: no-store` を付ける（`src/Presentation/Controller/BoardController.php`）。`tests/Functional/BoardOperationStaleTest.php` で確かめる
+- [X] T026 [P] [US2] `tests/Functional/BoardOperationStaleTest.php`：spec.md の User Story 2 の受け入れシナリオ 1、2、4〜7（開いた画面の 3 は T030）。「方向ごとの状態と表示」の全行
+- [X] T027 [US2] `templates/board/_board.html.twig`：`none` は「運航情報を取得できません」、`expired` は「最終取得から時間が経過しています」の見出し。本文はどちらも「運航状況（遅延・欠航など）を表示できません。」＋「更新停止／要公式確認」で、公式運航情報の案内文を続ける
+- [X] T028 [US2] `templates/board/_board.html.twig`、`templates/info/about.html.twig`、`templates/info/sources.html.twig`：有効なときだけ、contracts/ui.md の承認済みの文言に差し替える（無効なら今のまま。FR-011）。`/about` の「時刻表しかない便は…」は残す
+- [X] T029 [US2] 運航状況を含みうる応答（有効なときの `/` と `/flights` の当日）に `Cache-Control: no-store` を付ける（`src/Presentation/Controller/BoardController.php`）。`tests/Functional/BoardOperationStaleTest.php` で確かめる
 
 **Checkpoint**: quickstart.md の手順で欠航日の確認ができる（PR 2）
 

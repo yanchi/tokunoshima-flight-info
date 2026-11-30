@@ -1,0 +1,30 @@
+{# Operation records on no timetable row (FR-010). Expects `board`,
+   `heading` and `description` (or null). #}
+<section class="operation-unlinked" aria-labelledby="operation-unlinked-heading" data-operation-value>
+    <h3 id="operation-unlinked-heading">{{ heading }}</h3>
+    {% if description %}
+        <p>{{ description }}</p>
+    {% endif %}
+    <div class="table-wrap">
+        <table class="flights">
+            <thead>
+                <tr>
+                    <th scope="col">便名</th>
+                    <th scope="col">区間</th>
+                    <th scope="col">運航状況</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for flight in board.operation.unlinked %}
+                    <tr>
+                        <th scope="row">{{ flight.flightNumbers|join(' ') }}</th>
+                        {# An airport the source does not name is left blank. #}
+                        <td>{{ flight.origin }} → {{ flight.destination }}</td>
+                        <td>{{ include('board/_operation_status.html.twig', {row: flight.operation}) }}</td>
+                    </tr>
+                    {{ include('board/_operation_text.html.twig', {row: flight.operation, columns: 3}) }}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>

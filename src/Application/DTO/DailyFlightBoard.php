@@ -28,6 +28,7 @@ final readonly class DailyFlightBoard
         public ?\DateTimeImmutable $fetchedAt,
         public ?string $sourceName,
         public ?GuidedDateRange $guidedDates,
+        public BoardOperation $operation = new BoardOperation(OperationBoardState::Disabled),
     ) {
         $published = BoardState::Published === $state;
         if (!$published && ($fetchOverdue || [] !== $flights || [] !== $notedFlights)) {
@@ -50,6 +51,35 @@ final readonly class DailyFlightBoard
         if (BoardState::OutsidePublishedPeriod === $state && ($guidedDates?->contains($date) ?? false)) {
             throw new \InvalidArgumentException('A guided day is published, not outside the published period.');
         }
+        if (OperationBoardState::Available !== $operation->state) {
+            foreach ([...$flights, ...$notedFlights] as $row) {
+                if (null !== $row->operation) {
+                    throw new \InvalidArgumentException('Only usable operation status is on a flight.');
+                }
+            }
+        }
+    }
+
+    /**
+     * The same board with the operation status of the day.
+     *
+     * @param list<FlightRow>      $flights      the same flights, some with their operation
+     * @param list<NotedFlightRow> $notedFlights the same flights, some with their operation
+     */
+    public function withOperation(BoardOperation $operation, array $flights, array $notedFlights): self
+    {
+        return new self(
+            $this->date,
+            $this->direction,
+            $this->state,
+            $this->fetchOverdue,
+            $flights,
+            $notedFlights,
+            $this->fetchedAt,
+            $this->sourceName,
+            $this->guidedDates,
+            $operation,
+        );
     }
 
     /**

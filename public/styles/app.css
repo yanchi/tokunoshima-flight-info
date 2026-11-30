@@ -172,6 +172,28 @@ h2 {
     font-weight: bold;
 }
 
+/* The times of the operation data go under the status, not in a new column. */
+.operation-time {
+    display: block;
+}
+
+.flights .operation-text td {
+    white-space: normal;
+}
+
+.operation-text p {
+    margin: 0;
+}
+
+.operation-free-text {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.operation-unlinked {
+    margin-top: 1.5rem;
+}
+
 .board-meta {
     display: grid;
     grid-template-columns: max-content 1fr;

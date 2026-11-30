@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Application\UseCase;
 
+use App\Application\DTO\FlightOperation;
 use App\Application\DTO\OperationAttempt;
 use App\Application\DTO\OperationAttemptResult;
+use App\Application\Operation\FreeTextPolicy;
 use App\Application\Operation\OperationSwitch;
 use App\Application\Port\OperationFetchFailed;
 use App\Application\Port\OperationLockInterface;
@@ -36,6 +38,7 @@ final readonly class RefreshFlightOperations
         private PruneFlightOperations $prune,
         private ClockInterface $clock,
         private LoggerInterface $logger,
+        private FreeTextPolicy $freeTextPolicy,
     ) {
     }
 
@@ -116,16 +119,21 @@ final readonly class RefreshFlightOperations
         }
 
         $this->logger->info('Operation status saved ({count} flights).', $context + ['count' => $count]);
-        $this->record($direction, OperationAttemptResult::Ok, $count);
+        // Only the number is kept, never the text (FR-009).
+        $omitted = \count(array_filter(
+            $snapshot->operations,
+            fn (FlightOperation $operation): bool => !$this->freeTextPolicy->allows($operation->summaryJa, $operation->textJa),
+        ));
+        $this->record($direction, OperationAttemptResult::Ok, $count, omittedFreeText: $omitted);
 
         return true;
     }
 
-    private function record(Direction $direction, OperationAttemptResult $result, int $count = 0, ?string $reason = null): void
+    private function record(Direction $direction, OperationAttemptResult $result, int $count = 0, ?string $reason = null, int $omittedFreeText = 0): void
     {
         try {
-            $this->lock->runExclusively(function () use ($direction, $result, $count, $reason): void {
-                $this->store->saveAttempt(new OperationAttempt($direction, $this->clock->now(), $result, $count, $reason));
+            $this->lock->runExclusively(function () use ($direction, $result, $count, $reason, $omittedFreeText): void {
+                $this->store->saveAttempt(new OperationAttempt($direction, $this->clock->now(), $result, $count, $reason, $omittedFreeText));
             });
         } catch (\Throwable $e) {
             $this->logger->error('Operation fetch record could not be saved ({exception}, code {code}).', ['direction' => $direction->value, 'exception' => $e::class, 'code' => $e->getCode()]);

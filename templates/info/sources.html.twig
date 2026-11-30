@@ -26,15 +26,21 @@
                         <td>公共交通オープンデータセンター</td>
                         <td>運営者が航空会社の公開している時刻表と照合できた期間だけ表示</td>
                     </tr>
-                    <tr>
-                        <th scope="row">運航状況</th>
-                        <td>なし</td>
-                        <td>準備中</td>
-                    </tr>
+                    {% if not operation_enabled %}
+                        <tr>
+                            <th scope="row">運航状況</th>
+                            <td>なし</td>
+                            <td>準備中</td>
+                        </tr>
+                    {% endif %}
                 </tbody>
             </table>
         </div>
-        <p>運航状況（遅延・欠航など）は表示していません。時刻表しかない便は「運航状況未確認」と表示します。</p>
+        {% if operation_enabled %}
+            <p>運航状況は、公共交通オープンデータセンターの出発・到着情報を表示します。時刻表しかない便は「運航状況未確認」と表示します。</p>
+        {% else %}
+            <p>運航状況（遅延・欠航など）は表示していません。時刻表しかない便は「運航状況未確認」と表示します。</p>
+        {% endif %}
     </section>
 
     <section class="info-section" aria-labelledby="sources-handling">

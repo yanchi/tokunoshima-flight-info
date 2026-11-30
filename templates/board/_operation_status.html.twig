@@ -1,0 +1,10 @@
+{# The status cell of a flight with operation data: the status, then the
+   times of the source when it gives them. Nothing stands in for a missing
+   one. Expects `row` (RowOperation) and `board`. #}
+<span class="status {{ operation_status_modifier(row.status) }}" data-operation-value>{{ operation_status_label(row.status, board.direction) }}</span>
+{% if row.scheduledTime %}
+    <span class="operation-time" data-operation-value>運航情報の予定 {{ row.scheduledTime }}</span>
+{% endif %}
+{% if row.estimatedTime %}
+    <span class="operation-time" data-operation-value>見込み {{ row.estimatedTime }}</span>
+{% endif %}
