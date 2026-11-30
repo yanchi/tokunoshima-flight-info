@@ -38,4 +38,11 @@ interface OperationStoreInterface
      * @return int number of snapshots deleted
      */
     public function prune(ServiceDate $today): int;
+
+    /**
+     * Deletes everything, today included, when the licence ends (FR-022).
+     *
+     * @return array<string, int> deleted rows by table
+     */
+    public function purgeAll(): array;
 }

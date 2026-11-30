@@ -12,6 +12,11 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# Compose prefers the shell's variables to the env file. Emptied here, so that
+# a key exported in the operator's shell never reaches the container (no request
+# to ODPT is made), and the "off by default" checks see the default.
+export ODPT_CONSUMER_KEY='' OPERATION_STATUS_ENABLED=''
+
 # A project name of its own, so a mix-up can never touch the production volume.
 readonly PROJECT='tkn-verify'
 readonly PORT="${VERIFY_PORT:-18098}"
@@ -171,6 +176,23 @@ ok 'app:check-deploy-config passes' \
 ok 'cron path: sync command exists' \
     "$(compose exec -T -u www-data app php bin/console list app:timetable 2>/dev/null | grep -c 'app:timetable:sync' | tr -d '\r')" '1'
 
+echo '== operation status is off by default and kept in memory only'
+in_app() { compose exec -T -u www-data app "$@"; }
+ok 'OPERATION_STATUS_ENABLED is empty' "$(compose exec -T app printenv OPERATION_STATUS_ENABLED)" ''
+contains '/health reports it as disabled' "$(curl -s "$BASE/health")" '"operation":{"status":"disabled"}'
+ok 'var/operation is a tmpfs' \
+    "$(compose exec -T app grep -c ' /var/www/html/var/operation tmpfs ' /proc/mounts | tr -d '\r')" '1'
+# Enabled for this one command only. There is no ODPT key, so the client refuses
+# before any request; the failed attempts are recorded, which creates the file.
+compose exec -T -u www-data -e OPERATION_STATUS_ENABLED=1 app php bin/console app:operation:sync >/dev/null 2>&1 || true
+ok 'www-data can create the operation database' \
+    "$(compose exec -T app stat -c %U /var/www/html/var/operation/operation.db | tr -d '\r')" 'www-data'
+ok 'it is not in the backed up volume' \
+    "$(compose exec -T app sh -c 'ls var/data | grep -c operation' | tr -d '\r')" '0'
+ok 'cron path: prune runs' "$(in_app php bin/console app:operation:prune >/dev/null 2>&1 && echo pass || echo fail)" 'pass'
+ok 'enabled without an ODPT key fails the deploy check' \
+    "$(compose exec -T -u www-data -e OPERATION_STATUS_ENABLED=1 app php bin/console app:check-deploy-config >/dev/null 2>&1 && echo pass || echo fail)" 'fail'
+
 echo '== the database survives recreating the container'
 compose exec -T -u www-data app sqlite3 /var/www/html/var/data/tkn.db \
     "create table verify_marker (v text); insert into verify_marker values ('kept')"
@@ -189,6 +211,8 @@ wait_healthy() {
 ok 'healthy after recreating the container' "$(wait_healthy && echo yes || echo no)" 'yes'
 ok 'the row written before is still there' \
     "$(compose exec -T app sqlite3 /var/www/html/var/data/tkn.db 'select v from verify_marker' | tr -d '\r')" 'kept'
+ok 'the operation database is gone with the old container' \
+    "$(compose exec -T app sh -c 'test -e var/operation/operation.db && echo there || echo gone' | tr -d '\r')" 'gone'
 
 echo '== root-owned leftovers (a `compose exec` without -u) must not break the next start'
 compose exec -T app sh -c 'mkdir -p var/cache/prod && touch var/cache/prod/root-owned var/log/root-owned.log'

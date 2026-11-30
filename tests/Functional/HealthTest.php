@@ -209,11 +209,12 @@ final class HealthTest extends WebTestCase
      */
     private function assertHealth(int $code, array $expected): void
     {
-        self::assertSame($expected, $this->get($code));
+        // Operation status is off by default, which changes nothing else.
+        self::assertSame($expected + ['operation' => ['status' => 'disabled']], $this->get($code));
     }
 
     /**
-     * @return array{status: string, directions: array<string, array{status: string, fetchAgeSeconds: int|null}>}
+     * @return array{status: string, directions: array<string, array{status: string, fetchAgeSeconds: int|null}>, operation: array{status: string}}
      */
     private function get(int $code): array
     {
@@ -221,7 +222,7 @@ final class HealthTest extends WebTestCase
 
         self::assertResponseStatusCodeSame($code);
 
-        /** @var array{status: string, directions: array<string, array{status: string, fetchAgeSeconds: int|null}>} $body */
+        /** @var array{status: string, directions: array<string, array{status: string, fetchAgeSeconds: int|null}>, operation: array{status: string}} $body */
         $body = json_decode((string) $this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
 
         return $body;

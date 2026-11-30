@@ -84,5 +84,6 @@ final class OperationDisabledTest extends WebTestCase
         self::assertSame($before, (string) $client->getResponse()->getContent());
         self::assertStringNotContainsString('テスト用の自由記述', $before);
         self::assertStringNotContainsString('天候調査中', $before);
+        self::assertStringNotContainsString('operation-expiry.js', $before);
     }
 }

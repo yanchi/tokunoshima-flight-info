@@ -10,9 +10,14 @@ namespace App\Tests\Support;
  */
 trait ResetsOperationStore
 {
+    private static function operationDatabasePath(): string
+    {
+        return \dirname(__DIR__, 2).'/var/operation/operation_test.db';
+    }
+
     private static function deleteOperationDatabase(): void
     {
-        $path = \dirname(__DIR__, 2).'/var/operation/operation_test.db';
+        $path = self::operationDatabasePath();
         if (is_file($path)) {
             unlink($path);
         }

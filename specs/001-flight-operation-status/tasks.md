@@ -83,8 +83,8 @@ description: "当日の運航状況の表示（Phase 2）のタスク"
 
 **Checkpoint**: quickstart.md の手順で欠航日の確認ができる（PR 2）
 
-- [ ] T030 [US2] `public/scripts/operation-expiry.js` を作り、`templates/base.html.twig` から必要な画面だけ読み込む：`data-operation-expires-in` の経過で `data-operation-value` を隠し、行の状況を「運航状況未確認」にして「情報が古くなりました。再読み込みしてください」と再読み込みのリンクを出す。`visibilitychange` と `pageshow` でも経過時間を確かめる。データの取得はしない。時刻表が表示できない画面では「本日の運航情報」の見出しと説明も隠し、期限切れの表示にする
-- [ ] T031 [US2] `tests/Functional/BoardOperationStaleTest.php` に、目印の属性と秒数、無効なときにスクリプトを読み込まないことを追加する。スマートフォンでの動き（画面を消して戻る、「戻る」操作）は quickstart.md のとおり手で確かめ、結果を PR に書く
+- [X] T030 [US2] `public/scripts/operation-expiry.js` を作り、`templates/base.html.twig` から必要な画面だけ読み込む：`data-operation-expires-in` の経過で `data-operation-value` を隠し、行の状況を「運航状況未確認」にして「情報が古くなりました。再読み込みしてください」と再読み込みのリンクを出す。`visibilitychange` と `pageshow` でも経過時間を確かめる。データの取得はしない。時刻表が表示できない画面では「本日の運航情報」の見出しと説明も隠し、期限切れの表示にする
+- [ ] T031 [US2] `tests/Functional/BoardOperationStaleTest.php` に、目印の属性と秒数、無効なときにスクリプトを読み込まないことを追加する。スマートフォンでの動き（画面を消して戻る、「戻る」操作）は quickstart.md のとおり手で確かめ、結果を PR に書く（テストは追加済み。スマートフォンでの手の確認は未実施）
 
 ## Phase 5: User Story 3 - 運営者が、公開を管理し、条件を守る（P2）
 
@@ -92,19 +92,19 @@ description: "当日の運航状況の表示（Phase 2）のタスク"
 
 **Independent Test**: 無効なら画面が変わらない、日付が変わった後に前日分が残らない、取得の異常が `/health` で分かる。
 
-- [ ] T032 [P] [US3] `tests/Functional/HealthTest.php` に `operation`（`disabled|ok|stale`、方向ごとの `status` と `fetchAgeSeconds`）を追加する。無効なら今の全体の結果と HTTP を変えない。`stale` は 503。便の中身を出さない
-- [ ] T033 [US3] `src/Application/UseCase/CheckOperationHealth.php` を作り、`src/Presentation/Controller/HealthController.php` に追加する
-- [ ] T034 [P] [US3] `src/Application/UseCase/PurgeTimetableData.php` と `src/Command/PurgeTimetableDataCommand.php`：運航情報もすべて消す（FR-022）。時刻表と運航情報のロックを両方取る。片方の失敗を成功と報告しない。`tests/Integration/Command/PurgeTimetableDataCommandTest.php` を直す
-- [ ] T035 [P] [US3] `src/Command/CheckDeployConfigCommand.php`：有効なときに、数値の設定が不正、`ODPT_CONSUMER_KEY` が空、`OPERATION_DATABASE_URL` が時刻表の DB と同じファイル、のいずれかなら失敗する。テストを追加する
-- [ ] T036 [US3] `compose.prod.yml`（環境変数4つ。`OPERATION_STATUS_ENABLED` は既定で空、`var/operation` は tmpfs）と `docker/production/entrypoint.sh`（`var/operation` を作り、www-data の所有にする。root で作られたディレクトリは www-data が読めない）
-- [ ] T037 [US3] `scripts/verify-prod.sh`：本番相当で、既定が無効、`var/operation` が tmpfs、DB ファイルがバックアップの対象（`tkn.db`）と別、www-data が書ける、を確かめる
+- [X] T032 [P] [US3] `tests/Functional/HealthTest.php` に `operation`（`disabled|ok|stale`、方向ごとの `status` と `fetchAgeSeconds`）を追加する。無効なら今の全体の結果と HTTP を変えない。`stale` は 503。便の中身を出さない
+- [X] T033 [US3] `src/Application/UseCase/CheckOperationHealth.php` を作り、`src/Presentation/Controller/HealthController.php` に追加する
+- [X] T034 [P] [US3] `src/Application/UseCase/PurgeTimetableData.php` と `src/Command/PurgeTimetableDataCommand.php`：運航情報もすべて消す（FR-022）。時刻表と運航情報のロックを両方取る。片方の失敗を成功と報告しない。`tests/Integration/Command/PurgeTimetableDataCommandTest.php` を直す
+- [X] T035 [P] [US3] `src/Command/CheckDeployConfigCommand.php`：有効なときに、数値の設定が不正、`ODPT_CONSUMER_KEY` が空、`OPERATION_DATABASE_URL` が時刻表の DB と同じファイル、のいずれかなら失敗する。テストを追加する
+- [X] T036 [US3] `compose.prod.yml`（環境変数4つ。`OPERATION_STATUS_ENABLED` は既定で空、`var/operation` は tmpfs）と `docker/production/entrypoint.sh`（`var/operation` を作り、www-data の所有にする。root で作られたディレクトリは www-data が読めない）
+- [X] T037 [US3] `scripts/verify-prod.sh`：本番相当で、既定が無効、`var/operation` が tmpfs、DB ファイルがバックアップの対象（`tkn.db`）と別、www-data が書ける、を確かめる
 
 ## Phase 6: Polish & Cross-Cutting
 
-- [ ] T038 [P] `docs/deploy.md`：環境変数、cron（`app:operation:sync` 2分ごと、`app:operation:prune` 10分ごと、`flock -n` は2つのコマンドの両方に、時刻表と別のファイルで付ける。`-u www-data` で実行する。**Go 判定の後に登録**）、デプロイで両方の cron を止めて戻す、停止の手順（設定を消してコンテナを作り直す。停止の後も `app:operation:prune` の cron は残す）、`/health` の読み方
-- [ ] T039 [P] `docs/data-source-verification.md`：§2「許諾終了時の削除」に運航情報を加える（cron、purge、tmpfs）。§8 の未決（同期間隔、鮮度、失敗時の表示、状態の対応）を spec.md への参照で更新する。§10 の「運航状況の自動公開に必要なもの」を FR-027 に合わせる。判定は No-Go のまま
-- [ ] T040 [P] `README.md` に、手元で運航状況を確かめる方法と、翌日の削除を書く
-- [ ] T041 quickstart.md の自動テストと手順を通し、食い違いがあれば quickstart.md を直す
+- [X] T038 [P] `docs/deploy.md`：環境変数、cron（`app:operation:sync` 2分ごと、`app:operation:prune` 10分ごと、`flock -n` は2つのコマンドの両方に、時刻表と別のファイルで付ける。`-u www-data` で実行する。**Go 判定の後に登録**）、デプロイで両方の cron を止めて戻す、停止の手順（設定を消してコンテナを作り直す。停止の後も `app:operation:prune` の cron は残す）、`/health` の読み方
+- [X] T039 [P] `docs/data-source-verification.md`：§2「許諾終了時の削除」に運航情報を加える（cron、purge、tmpfs）。§8 の未決（同期間隔、鮮度、失敗時の表示、状態の対応）を spec.md への参照で更新する。§10 の「運航状況の自動公開に必要なもの」を FR-027 に合わせる。判定は No-Go のまま
+- [X] T040 [P] `README.md` に、手元で運航状況を確かめる方法と、翌日の削除を書く
+- [ ] T041 quickstart.md の自動テストと手順を通し、食い違いがあれば quickstart.md を直す（自動テストは通過。実データの手順とスマートフォンの確認は未実施）
 
 ### 公開の前の確認（運営者。コードのタスクではなく、PR の完了の条件にしない）
 - [ ] T042 欠航が出た日に、手元で当日中に確認し、要点を `docs/data-source-verification.md` に書く（FR-027、U-1。PR 2 の後なら可能）

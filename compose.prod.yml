@@ -36,6 +36,17 @@ services:
       ODPT_CONSUMER_KEY: ${ODPT_CONSUMER_KEY:-}
       TIMETABLE_WARN_AFTER_SECONDS: ${TIMETABLE_WARN_AFTER_SECONDS:-259200}
       TIMETABLE_SUSPEND_AFTER_SECONDS: ${TIMETABLE_SUSPEND_AFTER_SECONDS:-604800}
+      # Off unless exactly 1; leave it empty until the Go decision for operation
+      # status (docs/deploy.md).
+      OPERATION_STATUS_ENABLED: ${OPERATION_STATUS_ENABLED:-}
+      OPERATION_MAX_AGE_SECONDS: ${OPERATION_MAX_AGE_SECONDS:-420}
+      OPERATION_FUTURE_TOLERANCE_SECONDS: ${OPERATION_FUTURE_TOLERANCE_SECONDS:-60}
+      # Fixed here: the tmpfs path below.
+      OPERATION_DATABASE_URL: sqlite:////var/www/html/var/operation/operation.db
+    # Today's operation status only, in memory: it stays out of the volume and
+    # its backups, and is gone with the container.
+    tmpfs:
+      - /var/www/html/var/operation:size=8m,mode=0700
     volumes:
       # The SQLite file. Never `docker compose down -v`: it deletes the database.
       - tkn-data:/var/www/html/var/data

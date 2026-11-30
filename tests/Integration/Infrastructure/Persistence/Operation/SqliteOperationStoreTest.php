@@ -161,6 +161,25 @@ final class SqliteOperationStoreTest extends TestCase
         self::assertNull($this->store->findAttempt(Direction::Arrival));
     }
 
+    public function testPurgeAllDeletesEveryRowWhateverItsDay(): void
+    {
+        $this->store->replace(FictionalOperation::snapshot(), self::now());
+        $this->store->replace(FictionalOperation::snapshot(Direction::Arrival), self::now());
+        $this->store->saveAttempt(new OperationAttempt(Direction::Departure, self::now(), OperationAttemptResult::Ok, 1));
+
+        self::assertSame(['operation_snapshot' => 2, 'operation_attempt' => 1], $this->store->purgeAll());
+
+        self::assertNull($this->store->find(Direction::Departure, self::today()));
+        self::assertNull($this->store->findAttempt(Direction::Departure));
+        self::assertStringNotContainsString('ZZ1001', (string) file_get_contents($this->path));
+    }
+
+    public function testPurgeAllWithoutAFileCreatesNothing(): void
+    {
+        self::assertSame(['operation_snapshot' => 0, 'operation_attempt' => 0], $this->store->purgeAll());
+        self::assertFileDoesNotExist($this->path);
+    }
+
     private static function now(): \DateTimeImmutable
     {
         return new \DateTimeImmutable(self::NOW);

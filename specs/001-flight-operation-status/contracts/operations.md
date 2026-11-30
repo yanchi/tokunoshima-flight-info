@@ -24,7 +24,7 @@
 - 公開を停止した後も、`app:operation:prune` は残す
 
 ## `/health`
-`operation` を追加する：`{"status": "disabled|ok|stale", "departure": {"status", "fetchAgeSeconds"}, "arrival": {...}}`。有効なときに、どちらかの方向に期限内の情報がなければ `stale` とし、HTTP 503。無効なら今の結果を変えない。便の中身は出さない。
+`operation` を追加する：`{"status": "disabled|ok|stale", "departure": {"status", "fetchAgeSeconds"}, "arrival": {...}}`。有効なときに、どちらかの方向に期限内の情報がなければ `stale` とし、HTTP 503。無効なら `{"status": "disabled"}` だけを返し、今の全体の結果と HTTP を変えない。上の `status`（時刻表）は運航情報の状態で変えない。便の中身は出さない。
 
 ## ログ
 専用のチャンネル。方向、結果、件数、失敗の理由（位置と項目名）、呼び出しの残り回数だけ。認証情報、便名、状態、時刻、自由記述は出さない。

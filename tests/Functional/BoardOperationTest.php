@@ -234,7 +234,7 @@ final class BoardOperationTest extends WebTestCase
         $crawler = $this->client->request('GET', '/');
 
         self::assertSelectorTextSame('.operation-unlinked h3', '本日の運航情報');
-        self::assertSelectorNotExists('.board .message');
+        self::assertSelectorNotExists('.board .message:not([hidden])');
         self::assertStringNotContainsString('表示を停止しています', $crawler->filter('.board')->text());
     }
 }
