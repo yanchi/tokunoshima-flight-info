@@ -88,7 +88,7 @@ tests/
 
 ### FlightOperation（取得できる場合のみ）
 - schedule_id（関連付け可能な場合）
-- status（scheduled, on_time, delayed, cancelled, departed, arrived, unknown）
+- status（提供元の状態値ごとに保持し、少数の分類にまとめない。画面の文言との対応は `specs/001-flight-operation-status/spec.md` の「状態の対応表」。時刻表だけの便は scheduled）
 - estimated_departure_at / estimated_arrival_at
 - actual_departure_at / actual_arrival_at
 - source_name / source_record_id
