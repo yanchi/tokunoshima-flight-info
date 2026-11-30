@@ -33,6 +33,8 @@ final class BoardTodayTest extends WebTestCase
 
     private const OFFICIAL_SENTENCE = '最新の運航状況は、ご利用の航空会社の公式サイトでご確認ください。';
 
+    private const EXPLANATION = '本サイトは時刻表を表示しています。当日の遅れや欠航は反映していません。'.self::OFFICIAL_SENTENCE;
+
     private KernelBrowser $client;
     private string $defaultTimezone;
 
@@ -125,6 +127,7 @@ final class BoardTodayTest extends WebTestCase
         self::assertSelectorTextContains('[role="status"]', self::OFFICIAL_SENTENCE);
         self::assertSelectorNotExists('table.flights');
         self::assertSame(['未取得', 'なし'], $crawler->filter('.board-meta dd')->each(static fn (Crawler $dd) => $dd->text()));
+        self::assertSelectorNotExists('.board-explanation');
     }
 
     public function testOfficialNoticeLinksToTheContactForm(): void
@@ -148,6 +151,7 @@ final class BoardTodayTest extends WebTestCase
         self::assertSelectorNotExists('table.flights');
         self::assertSelectorTextSame('.board-empty', '本サイトには表示できる便の情報がありません。'.self::OFFICIAL_SENTENCE);
         self::assertSame(['2026年11月16日 08:00（日本時間）', '公共交通オープンデータセンター'], $this->meta($crawler));
+        self::assertSelectorNotExists('.board-explanation');
     }
 
     public function testPublishedTimetableIsShownAsUnconfirmed(): void
@@ -168,6 +172,7 @@ final class BoardTodayTest extends WebTestCase
         ], $this->rows($crawler, 'table.flights'));
         self::assertSelectorNotExists('.noted-flights');
         self::assertSelectorExists('table.flights time[datetime="2026-11-16T09:05:00+09:00"]');
+        self::assertSelectorTextSame('.board-explanation', self::EXPLANATION);
     }
 
     public function testArrivalTabShowsArrivals(): void
@@ -212,6 +217,7 @@ final class BoardTodayTest extends WebTestCase
 
         self::assertSelectorTextSame('.board-empty', 'この日の便は、すべて下の「備考のある便」に表示しています。');
         self::assertSelectorExists('.noted-flights table');
+        self::assertSelectorTextSame('.board-explanation', self::EXPLANATION);
     }
 
     public function testPublishedDayWithoutFlightsSaysSo(): void
@@ -223,6 +229,7 @@ final class BoardTodayTest extends WebTestCase
 
         self::assertSelectorTextSame('.board-empty', '本サイトで取得した時刻表には、この日の便がありません。'.self::OFFICIAL_SENTENCE);
         self::assertSelectorNotExists('table.flights');
+        self::assertSelectorNotExists('.board-explanation');
     }
 
     public function testOverdueFetchWarnsButStillShowsTheTimetable(): void
@@ -236,6 +243,7 @@ final class BoardTodayTest extends WebTestCase
         self::assertSelectorTextContains('.message--warning', '時刻表をしばらく取得できていません。'.self::OFFICIAL_SENTENCE);
         self::assertCount(1, $this->rows($crawler, 'table.flights'));
         $this->assertNamesNoAirline();
+        self::assertSelectorTextSame('.board-explanation', self::EXPLANATION);
     }
 
     public function testSuspendedDirectionShowsTheLastFetchButNoFlights(): void
@@ -250,6 +258,7 @@ final class BoardTodayTest extends WebTestCase
         self::assertSelectorNotExists('table.flights');
         self::assertSelectorNotExists('.board-empty');
         self::assertSame(['2026年11月9日 08:29（日本時間）', '公共交通オープンデータセンター'], $this->meta($crawler));
+        self::assertSelectorNotExists('.board-explanation');
     }
 
     public function testOnlyTheStaleDirectionIsSuspended(): void
@@ -278,6 +287,7 @@ final class BoardTodayTest extends WebTestCase
         self::assertSelectorTextNotContains('.message--error', '一定期間取得できていない');
         self::assertSelectorNotExists('table.flights');
         self::assertSame(['取得日時を確認できません', '公共交通オープンデータセンター'], $this->meta($crawler));
+        self::assertSelectorNotExists('.board-explanation');
     }
 
     public function testMissingTablesShowAnUnavailableBoardInsteadOfAnError(): void
@@ -292,6 +302,7 @@ final class BoardTodayTest extends WebTestCase
         self::assertSelectorTextContains('.message--error', '運航情報を取得できません');
         self::assertSelectorTextContains('.message--error', '現在、本サイトでは便の情報を表示できません。'.self::OFFICIAL_SENTENCE);
         self::assertSame(['確認できません', '確認できません'], $this->meta($crawler));
+        self::assertSelectorNotExists('.board-explanation');
     }
 
     public function testAfterThePurgeTheBoardIsAsIfNeverFetched(): void
@@ -334,6 +345,7 @@ final class BoardTodayTest extends WebTestCase
 
         self::assertSelectorTextSame('.board-empty', '本サイトには表示できる便の情報がありません。'.self::OFFICIAL_SENTENCE);
         self::assertSelectorNotExists('table.flights');
+        self::assertSelectorNotExists('.board-explanation');
     }
 
     /**
