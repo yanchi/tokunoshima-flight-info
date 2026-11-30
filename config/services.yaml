@@ -19,6 +19,12 @@ parameters:
     env(TIMETABLE_SUSPEND_AFTER_SECONDS): ''
     # Same value as .env, so the lock works without a .env file.
     env(LOCK_DSN): 'flock'
+    # Off unless exactly '1'. The numbers are raw strings validated by
+    # OperationFreshnessPolicy, like the timetable thresholds above.
+    env(OPERATION_STATUS_ENABLED): ''
+    env(OPERATION_MAX_AGE_SECONDS): '420'
+    env(OPERATION_FUTURE_TOLERANCE_SECONDS): '60'
+    env(OPERATION_DATABASE_URL): 'sqlite:///%kernel.project_dir%/var/operation/operation_%kernel.environment%.db'
 
 services:
     # default configuration for services in *this* file
@@ -69,6 +75,39 @@ services:
         arguments:
             $logger: '@monolog.logger.timetable_sync'
 
+    # Operation status (specs/001-flight-operation-status). It has its own log
+    # channel, lock and database connection.
+    App\Application\Operation\OperationSwitch:
+        arguments:
+            $enabled: '%env(OPERATION_STATUS_ENABLED)%'
+
+    App\Domain\Flight\OperationFreshnessPolicy:
+        arguments:
+            $maxAgeSeconds: '%env(OPERATION_MAX_AGE_SECONDS)%'
+            $futureToleranceSeconds: '%env(OPERATION_FUTURE_TOLERANCE_SECONDS)%'
+
+    App\Infrastructure\Provider\Odpt\OdptOperationClient:
+        arguments:
+            $httpClient: '@odpt.http_client'
+            $consumerKey: '%env(ODPT_CONSUMER_KEY)%'
+            $logger: '@monolog.logger.operation_sync'
+
+    App\Infrastructure\Persistence\Operation\SqliteOperationStore:
+        arguments:
+            $connection: '@doctrine.dbal.operation_connection'
+
+    App\Application\UseCase\RefreshFlightOperations:
+        arguments:
+            $logger: '@monolog.logger.operation_sync'
+
+    App\Application\UseCase\PruneFlightOperations:
+        arguments:
+            $logger: '@monolog.logger.operation_sync'
+
+    App\Infrastructure\Lock\SymfonyOperationLock:
+        arguments:
+            $logger: '@monolog.logger.operation_sync'
+
     App\Application\Port\TimetableProviderInterface:
         alias: App\Infrastructure\Provider\Odpt\OdptTimetableProvider
 
@@ -90,7 +129,19 @@ when@test:
                 $httpClient: '@odpt.http_client'
                 $consumerKey: ''
                 $logger: '@monolog.logger.timetable_sync'
+        App\Infrastructure\Provider\Odpt\OdptOperationClient:
+            autowire: true
+            arguments:
+                $httpClient: '@odpt.http_client'
+                $consumerKey: ''
+                $logger: '@monolog.logger.operation_sync'
         # Test-only handles, so the tests can reach these private services.
+        test.odpt_operation_client:
+            alias: App\Infrastructure\Provider\Odpt\OdptOperationClient
+            public: true
+        test.operation_store:
+            alias: App\Application\Port\OperationStoreInterface
+            public: true
         test.odpt_timetable_client:
             alias: App\Infrastructure\Provider\Odpt\OdptTimetableClient
             public: true

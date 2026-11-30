@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Infrastructure\Provider\Odpt;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerAwareInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpClient\RetryableHttpClient;
@@ -15,11 +16,21 @@ use Symfony\Component\HttpClient\RetryableHttpClient;
  */
 final class OdptHttpClientWiringTest extends KernelTestCase
 {
-    public function testOdptRequestsGoThroughClientsWithoutLogger(): void
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function clients(): iterable
     {
-        $timetableClient = self::getContainer()->get('test.odpt_timetable_client');
+        yield 'timetable' => ['test.odpt_timetable_client'];
+        yield 'operation' => ['test.odpt_operation_client'];
+    }
 
-        $retryable = self::property($timetableClient, 'httpClient');
+    #[DataProvider('clients')]
+    public function testOdptRequestsGoThroughClientsWithoutLogger(string $id): void
+    {
+        $client = self::getContainer()->get($id);
+
+        $retryable = self::property($client, 'httpClient');
         self::assertInstanceOf(RetryableHttpClient::class, $retryable);
         self::assertNull(self::property($retryable, 'logger'));
 

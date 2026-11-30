@@ -24,28 +24,28 @@ description: "当日の運航状況の表示（Phase 2）のタスク"
 
 ## Phase 1: Setup
 
-- [ ] T001 `.env`、`.env.test`、`config/services.yaml` に `OPERATION_STATUS_ENABLED`（空。`1` のときだけ有効）、`OPERATION_MAX_AGE_SECONDS`（420）、`OPERATION_FUTURE_TOLERANCE_SECONDS`（60）、`OPERATION_DATABASE_URL`（`var/operation/operation_%kernel.environment%.db`）を追加する。数値は `env(int:)` を使わず文字列で受けて検証する（時刻表の閾値と同じ方針）
-- [ ] T002 [P] `config/packages/doctrine.yaml` に運航情報用の DBAL 接続 `operation` を追加する。ORM は割り当てない。この接続は SQL とパラメータをログに出さない。`default` 接続と Migrations は変えない
-- [ ] T003 [P] `config/packages/monolog.yaml` に専用チャンネル `operation_sync` を追加し、`timetable_sync` と同じく本番で全件出す
-- [ ] T004 [P] `mbstring` が本番イメージ（`docker/production/Dockerfile`）で使えるかを確かめ、結果を `specs/001-flight-operation-status/research.md` の R6 に書く。使えなければ追加する
+- [X] T001 `.env`、`.env.test`、`config/services.yaml` に `OPERATION_STATUS_ENABLED`（空。`1` のときだけ有効）、`OPERATION_MAX_AGE_SECONDS`（420）、`OPERATION_FUTURE_TOLERANCE_SECONDS`（60）、`OPERATION_DATABASE_URL`（`var/operation/operation_%kernel.environment%.db`）を追加する。数値は `env(int:)` を使わず文字列で受けて検証する（時刻表の閾値と同じ方針）
+- [X] T002 [P] `config/packages/doctrine.yaml` に運航情報用の DBAL 接続 `operation` を追加する。ORM は割り当てない。この接続は SQL とパラメータをログに出さない。`default` 接続と Migrations は変えない
+- [X] T003 [P] `config/packages/monolog.yaml` に専用チャンネル `operation_sync` を追加し、`timetable_sync` と同じく本番で全件出す
+- [X] T004 [P] `mbstring` が本番イメージ（`docker/production/Dockerfile`）で使えるかを確かめ、結果を `specs/001-flight-operation-status/research.md` の R6 に書く。使えなければ追加する
 
 ## Phase 2: Foundational（取得と保存。すべての画面の前提）
 
 ### テスト
-- [ ] T005 [P] `tests/Unit/Domain/Flight/OperationFreshnessPolicyTest.php`：期限 ＝ min(`validUntil`、`generatedAt` ＋上限)。期限ちょうど、上限が先、未来の許容の内と外、設定値が不正なら表示しない
-- [ ] T006 [P] `tests/Unit/Infrastructure/Provider/Odpt/OdptOperationMapperTest.php` と `tests/Support/FictionalOdptOperation.php`：便名が複数、状態キーなし、未知の状態値、任意項目の欠落、`dc:date` / `dct:valid` の欠落、TKN 側の空港が違う、`HH:MM` の形式違い、`dc:date` の日付（JST）が取得日と違う、1件の失敗で全体が失敗、失敗の理由に値が含まれない
-- [ ] T007 [P] `tests/Integration/Infrastructure/Provider/Odpt/OdptOperationClientTest.php`：MockHttpClient で URL とパラメータ名の固定、キーが空なら要求しない、429・5xx は2回まで再試行、全試行の上限60秒、例外のメッセージに URL とキーが出ない
-- [ ] T008 [P] `tests/Integration/Infrastructure/Persistence/Operation/SqliteOperationStoreTest.php`：方向ごとの置き換え、古い取得では置き換えない、今日でない serviceDate は読めない、prune で消える、消した内容がファイルのバイトに残らない、表がなくても読み出しは安全
+- [X] T005 [P] `tests/Unit/Domain/Flight/OperationFreshnessPolicyTest.php`：期限 ＝ min(`validUntil`、`generatedAt` ＋上限)。期限ちょうど、上限が先、未来の許容の内と外、設定値が不正なら表示しない
+- [X] T006 [P] `tests/Unit/Infrastructure/Provider/Odpt/OdptOperationMapperTest.php` と `tests/Support/FictionalOdptOperation.php`：便名が複数、状態キーなし、未知の状態値、任意項目の欠落、`dc:date` / `dct:valid` の欠落、TKN 側の空港が違う、`HH:MM` の形式違い、`dc:date` の日付（JST）が取得日と違う、1件の失敗で全体が失敗、失敗の理由に値が含まれない
+- [X] T007 [P] `tests/Integration/Infrastructure/Provider/Odpt/OdptOperationClientTest.php`：MockHttpClient で URL とパラメータ名の固定、キーが空なら要求しない、429・5xx は2回まで再試行、全試行の上限60秒、例外のメッセージに URL とキーが出ない
+- [X] T008 [P] `tests/Integration/Infrastructure/Persistence/Operation/SqliteOperationStoreTest.php`：方向ごとの置き換え、古い取得では置き換えない、今日でない serviceDate は読めない、prune で消える、消した内容がファイルのバイトに残らない、表がなくても読み出しは安全
 
 ### 実装
-- [ ] T009 [P] `src/Domain/Flight/OperationStatus.php`（spec.md の対応表の提供元の値に1対1。表にない値は `Unrecognised`。状態キーなしは null）と `src/Domain/Flight/OperationFreshnessPolicy.php`
-- [ ] T010 [P] `src/Application/DTO/FlightOperation.php`、`OperationSnapshot.php`、`OperationAttempt.php` と、`src/Application/Port/OperationProviderInterface.php`、`OperationStoreInterface.php`、`OperationLockInterface.php`、`OperationFetchFailed.php`。制約は data-model.md のとおり：flightNumbers は「1件以上、`FlightNumber` の形式」、origin / destination は「TKN 側は○、相手側は任意」「TKN 側が `TKN` でなければ失敗」、generatedAt は必須で「取得日（JST）と同じ日。許容を超える未来でない」、validUntil は必須、scheduledTime / estimatedTime は `HH:MM`。実績時刻と運航会社は持たない
-- [ ] T011 `src/Infrastructure/Provider/Odpt/OdptOperationClient.php`、`OdptOperationMapper.php`、`OdptOperationProvider.php`（エンドポイントは検証記録 §3。`odpt:operator=odpt.Operator:JAL` と TKN の空港パラメータ。HttpClient は URL をログに出さない `odpt.http_client`。再試行は `OdptRetryStrategy`、2回、全体60秒。取得時刻は最初の要求の前に取る）。test 環境のキーは空にする（`config/services.yaml` の `when@test`）
-- [ ] T012 `src/Infrastructure/Persistence/Operation/SqliteOperationStore.php`：接続 `operation`。表がなければ作る。`PRAGMA secure_delete = ON`。方向ごとの置き換えは1トランザクション。直近の `OperationAttempt` も方向ごとに1件持つ。履歴は持たない。DB ファイルのディレクトリ（`var/operation/`）がなければ作る。例外はクラス名とエラーコードだけをログに残す
-- [ ] T013 `src/Application/UseCase/RefreshFlightOperations.php` と `PruneFlightOperations.php`、`src/Infrastructure/Lock/SymfonyOperationLock.php`（時刻表とは別のロック名）。順序：無効なら何もしない → 前日以前を削除 → 方向ごとに取得・置き換え。空の応答と検証の失敗では保存を変えない。`PruneFlightOperations` も同じロックを取る
-- [ ] T014 `tests/Unit/Application/UseCase/RefreshFlightOperationsTest.php` と `PruneFlightOperationsTest.php`：無効なら要求しない、取得が失敗しても削除する、片方向の失敗が他方に影響しない、空の応答は `empty` として記録、ログに便の中身が出ない。便名や自由記述を含むメッセージの例外を投げ、ログに残らないことも確かめる
-- [ ] T015 `src/Command/SyncOperationCommand.php`（`app:operation:sync`。保存できない方向があれば終了コード1、無効は0）と `PruneOperationCommand.php`（`app:operation:prune`。無効でも消す）、`tests/Integration/Command/OperationCommandsTest.php`
-- [ ] T016 既定が無効で画面が変わらないことを `tests/Functional/OperationDisabledTest.php` で確かめる（保存があっても `/` と `/flights` に運航状況が出ない）
+- [X] T009 [P] `src/Domain/Flight/OperationStatus.php`（spec.md の対応表の提供元の値に1対1。表にない値は `Unrecognised`。状態キーなしは null）と `src/Domain/Flight/OperationFreshnessPolicy.php`
+- [X] T010 [P] `src/Application/DTO/FlightOperation.php`、`OperationSnapshot.php`、`OperationAttempt.php` と、`src/Application/Port/OperationProviderInterface.php`、`OperationStoreInterface.php`、`OperationLockInterface.php`、`OperationFetchFailed.php`。制約は data-model.md のとおり：flightNumbers は「1件以上、`FlightNumber` の形式」、origin / destination は「TKN 側は○、相手側は任意」「TKN 側が `TKN` でなければ失敗」、generatedAt は必須で「取得日（JST）と同じ日。許容を超える未来でない」、validUntil は必須、scheduledTime / estimatedTime は `HH:MM`。実績時刻と運航会社は持たない
+- [X] T011 `src/Infrastructure/Provider/Odpt/OdptOperationClient.php`、`OdptOperationMapper.php`、`OdptOperationProvider.php`（エンドポイントは検証記録 §3。`odpt:operator=odpt.Operator:JAL` と TKN の空港パラメータ。HttpClient は URL をログに出さない `odpt.http_client`。再試行は `OdptRetryStrategy`、2回、全体60秒。取得時刻は最初の要求の前に取る）。test 環境のキーは空にする（`config/services.yaml` の `when@test`）
+- [X] T012 `src/Infrastructure/Persistence/Operation/SqliteOperationStore.php`：接続 `operation`。表がなければ作る。`PRAGMA secure_delete = ON`。方向ごとの置き換えは1トランザクション。直近の `OperationAttempt` も方向ごとに1件持つ。履歴は持たない。DB ファイルのディレクトリ（`var/operation/`）がなければ作る。例外はクラス名とエラーコードだけをログに残す
+- [X] T013 `src/Application/UseCase/RefreshFlightOperations.php` と `PruneFlightOperations.php`、`src/Infrastructure/Lock/SymfonyOperationLock.php`（時刻表とは別のロック名）。順序：無効なら何もしない → 前日以前を削除 → 方向ごとに取得・置き換え。空の応答と検証の失敗では保存を変えない。`PruneFlightOperations` も同じロックを取る
+- [X] T014 `tests/Unit/Application/UseCase/RefreshFlightOperationsTest.php` と `PruneFlightOperationsTest.php`：無効なら要求しない、取得が失敗しても削除する、片方向の失敗が他方に影響しない、空の応答は `empty` として記録、ログに便の中身が出ない。便名や自由記述を含むメッセージの例外を投げ、ログに残らないことも確かめる
+- [X] T015 `src/Command/SyncOperationCommand.php`（`app:operation:sync`。保存できない方向があれば終了コード1、無効は0）と `PruneOperationCommand.php`（`app:operation:prune`。無効でも消す）、`tests/Integration/Command/OperationCommandsTest.php`
+- [X] T016 既定が無効で画面が変わらないことを `tests/Functional/OperationDisabledTest.php` で確かめる（保存があっても `/` と `/flights` に運航状況が出ない）
 
 **Checkpoint**: 手元で `OPERATION_STATUS_ENABLED=1` にすると、当日分を取得して保存・削除できる（PR 1）
 
@@ -96,12 +96,12 @@ description: "当日の運航状況の表示（Phase 2）のタスク"
 - [ ] T033 [US3] `src/Application/UseCase/CheckOperationHealth.php` を作り、`src/Presentation/Controller/HealthController.php` に追加する
 - [ ] T034 [P] [US3] `src/Application/UseCase/PurgeTimetableData.php` と `src/Command/PurgeTimetableDataCommand.php`：運航情報もすべて消す（FR-022）。時刻表と運航情報のロックを両方取る。片方の失敗を成功と報告しない。`tests/Integration/Command/PurgeTimetableDataCommandTest.php` を直す
 - [ ] T035 [P] [US3] `src/Command/CheckDeployConfigCommand.php`：有効なときに、数値の設定が不正、`ODPT_CONSUMER_KEY` が空、`OPERATION_DATABASE_URL` が時刻表の DB と同じファイル、のいずれかなら失敗する。テストを追加する
-- [ ] T036 [US3] `compose.prod.yml`（環境変数4つ。`OPERATION_STATUS_ENABLED` は既定で空、`var/operation` は tmpfs）と `docker/production/entrypoint.sh`（`var/operation` を作り、www-data の所有にする）
+- [ ] T036 [US3] `compose.prod.yml`（環境変数4つ。`OPERATION_STATUS_ENABLED` は既定で空、`var/operation` は tmpfs）と `docker/production/entrypoint.sh`（`var/operation` を作り、www-data の所有にする。root で作られたディレクトリは www-data が読めない）
 - [ ] T037 [US3] `scripts/verify-prod.sh`：本番相当で、既定が無効、`var/operation` が tmpfs、DB ファイルがバックアップの対象（`tkn.db`）と別、www-data が書ける、を確かめる
 
 ## Phase 6: Polish & Cross-Cutting
 
-- [ ] T038 [P] `docs/deploy.md`：環境変数、cron（`app:operation:sync` 2分ごと、`app:operation:prune` 10分ごと、`flock` は時刻表と別。**Go 判定の後に登録**）、デプロイで両方の cron を止めて戻す、停止の手順（設定を消してコンテナを作り直す。停止の後も `app:operation:prune` の cron は残す）、`/health` の読み方
+- [ ] T038 [P] `docs/deploy.md`：環境変数、cron（`app:operation:sync` 2分ごと、`app:operation:prune` 10分ごと、`flock -n` は2つのコマンドの両方に、時刻表と別のファイルで付ける。`-u www-data` で実行する。**Go 判定の後に登録**）、デプロイで両方の cron を止めて戻す、停止の手順（設定を消してコンテナを作り直す。停止の後も `app:operation:prune` の cron は残す）、`/health` の読み方
 - [ ] T039 [P] `docs/data-source-verification.md`：§2「許諾終了時の削除」に運航情報を加える（cron、purge、tmpfs）。§8 の未決（同期間隔、鮮度、失敗時の表示、状態の対応）を spec.md への参照で更新する。§10 の「運航状況の自動公開に必要なもの」を FR-027 に合わせる。判定は No-Go のまま
 - [ ] T040 [P] `README.md` に、手元で運航状況を確かめる方法と、翌日の削除を書く
 - [ ] T041 quickstart.md の自動テストと手順を通し、食い違いがあれば quickstart.md を直す
