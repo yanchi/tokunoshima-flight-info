@@ -1,0 +1,14 @@
+{# The source's free text below its flight, as it is (FR-009).
+   Expects `row` (RowOperation) and `columns`. #}
+{% if row.freeTextOmitted or row.freeTexts is not empty %}
+    <tr class="operation-text" data-operation-value>
+        <td colspan="{{ columns }}">
+            {% if row.freeTextOmitted %}
+                <p>提供元の説明は表示していません。ご利用の航空会社の公式サイトでご確認ください。</p>
+            {% endif %}
+            {% for text in row.freeTexts %}
+                <p class="operation-free-text">{{ text }}</p>
+            {% endfor %}
+        </td>
+    </tr>
+{% endif %}

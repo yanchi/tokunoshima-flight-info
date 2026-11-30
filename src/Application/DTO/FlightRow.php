@@ -12,9 +12,8 @@ use App\Domain\Flight\FlightStatus;
  * One line of the departure or arrival board.
  *
  * The time is the departure time on the departure board and the arrival
- * time on the arrival board. There is no estimated time until operation
- * data is shown (Phase 2); it must then come from the source, never be
- * derived from the scheduled time.
+ * time on the arrival board. It is the timetable's time; the times of the
+ * operation data are kept apart in $operation and never replace it.
  */
 final readonly class FlightRow
 {
@@ -24,6 +23,12 @@ final readonly class FlightRow
         public AirportCode $destination,
         public \DateTimeImmutable $scheduledAt,
         public FlightStatus $status,
+        public ?RowOperation $operation = null,
     ) {
+    }
+
+    public function withOperation(RowOperation $operation): self
+    {
+        return new self($this->flightNumber, $this->origin, $this->destination, $this->scheduledAt, $this->status, $operation);
     }
 }

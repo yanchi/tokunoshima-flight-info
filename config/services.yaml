@@ -108,6 +108,11 @@ services:
         arguments:
             $logger: '@monolog.logger.operation_sync'
 
+    App\Application\Operation\AttachTodayOperations:
+        arguments:
+            $operationSourceName: '公共交通オープンデータセンター'
+            $logger: '@monolog.logger.operation_sync'
+
     App\Application\Port\TimetableProviderInterface:
         alias: App\Infrastructure\Provider\Odpt\OdptTimetableProvider
 

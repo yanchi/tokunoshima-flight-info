@@ -17,26 +17,39 @@ use App\Domain\Flight\ServiceDate;
  */
 final class FictionalOperation
 {
+    /**
+     * @param ?string      $otherAirport      the airport that is not Tokunoshima; null when the source omits it
+     * @param list<string> $moreFlightNumbers code share numbers after the first
+     */
     public static function flight(
         Direction $direction = Direction::Departure,
         string $flightNumber = 'ZZ1001',
         ?OperationStatus $status = OperationStatus::WeatherCheck,
-        string $freeText = 'テスト用の自由記述',
+        ?string $freeText = 'テスト用の自由記述',
+        ?string $summary = null,
+        ?string $otherAirport = 'ZZZ',
+        array $moreFlightNumbers = [],
+        ?string $scheduledTime = '09:00',
+        ?string $estimatedTime = '09:10',
+        string $generatedAt = '2026-11-16T08:29:00+09:00',
+        string $validUntil = '2026-11-16T08:36:00+09:00',
     ): FlightOperation {
         $departure = Direction::Departure === $direction;
+        $tokunoshima = AirportCode::fromString('TKN');
+        $other = null === $otherAirport ? null : AirportCode::fromString($otherAirport);
 
         return new FlightOperation(
             $direction,
-            [FlightNumber::fromString($flightNumber)],
-            AirportCode::fromString($departure ? 'TKN' : 'ZZZ'),
-            AirportCode::fromString($departure ? 'ZZZ' : 'TKN'),
+            array_map(FlightNumber::fromString(...), [$flightNumber, ...$moreFlightNumbers]),
+            $departure ? $tokunoshima : $other,
+            $departure ? $other : $tokunoshima,
             $status,
-            '09:00',
-            '09:10',
-            null,
+            $scheduledTime,
+            $estimatedTime,
+            $summary,
             $freeText,
-            new \DateTimeImmutable('2026-11-16T08:29:00+09:00'),
-            new \DateTimeImmutable('2026-11-16T08:36:00+09:00'),
+            new \DateTimeImmutable($generatedAt),
+            new \DateTimeImmutable($validUntil),
         );
     }
 

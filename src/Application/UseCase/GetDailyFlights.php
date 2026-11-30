@@ -13,6 +13,7 @@ use App\Application\DTO\TimetableEntry;
 use App\Application\DTO\TimetableFetchResult;
 use App\Application\Gate\ComparedPeriod;
 use App\Application\Gate\TimetableGateState;
+use App\Application\Operation\AttachTodayOperations;
 use App\Application\Port\TimetableGateRepositoryInterface;
 use App\Application\Port\TimetableRepositoryInterface;
 use App\Domain\Flight\Direction;
@@ -30,6 +31,7 @@ use Psr\Log\LoggerInterface;
  * direction's fetch is fresh enough (docs/data-source-verification.md §7
  * step 7, §8 「画面実装への申し送り」) and it is not before today (JST):
  * a past day's timetable could be read as what actually flew.
+ * Today's board also carries the operation status (AttachTodayOperations).
  * Writes nothing, not even the sync log.
  */
 final readonly class GetDailyFlights
@@ -44,6 +46,7 @@ final readonly class GetDailyFlights
         private ClockInterface $clock,
         private string $timetableSourceName,
         private LoggerInterface $logger,
+        private AttachTodayOperations $operations,
     ) {
     }
 
@@ -63,7 +66,16 @@ final readonly class GetDailyFlights
         return $this->build($date, $direction, $this->clock->now());
     }
 
+    /**
+     * The timetable first, then today's operation status on top of it, so
+     * that a failure of the latter never changes the former (FR-016).
+     */
     private function build(ServiceDate $date, Direction $direction, \DateTimeImmutable $now): DailyFlightBoard
+    {
+        return $this->operations->attach($this->timetableBoard($date, $direction, $now), $now);
+    }
+
+    private function timetableBoard(ServiceDate $date, Direction $direction, \DateTimeImmutable $now): DailyFlightBoard
     {
         // One transaction, so the timetable and the gate come from the same
         // state: a sync that replaces the timetable and withdraws its period

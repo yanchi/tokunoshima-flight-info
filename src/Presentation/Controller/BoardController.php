@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Presentation\Controller;
 
+use App\Application\DTO\DailyFlightBoard;
+use App\Application\DTO\OperationBoardState;
 use App\Application\UseCase\GetDailyFlights;
 use App\Domain\Flight\Direction;
 use App\Domain\Flight\ServiceDate;
@@ -25,7 +27,7 @@ final class BoardController extends AbstractController
     ): Response {
         $board = $this->getDailyFlights->today($direction);
 
-        return $this->render('board/today.html.twig', ['board' => $board]);
+        return $this->renderBoard('board/today.html.twig', $board);
     }
 
     /**
@@ -48,6 +50,17 @@ final class BoardController extends AbstractController
             $board = $this->getDailyFlights->execute($serviceDate, $direction);
         }
 
-        return $this->render('board/flights.html.twig', ['board' => $board]);
+        return $this->renderBoard('board/flights.html.twig', $board);
+    }
+
+    private function renderBoard(string $template, DailyFlightBoard $board): Response
+    {
+        $response = $this->render($template, ['board' => $board]);
+        // A stored copy could bring back an expired status (FR-014).
+        if (OperationBoardState::Disabled !== $board->operation->state) {
+            $response->headers->set('Cache-Control', 'no-store');
+        }
+
+        return $response;
     }
 }

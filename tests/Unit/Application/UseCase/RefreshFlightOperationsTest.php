@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Application\UseCase;
 
 use App\Application\DTO\OperationAttemptResult;
+use App\Application\Operation\FreeTextPolicy;
 use App\Application\Operation\OperationSwitch;
 use App\Application\Port\OperationFetchFailed;
 use App\Application\UseCase\OperationRefreshReport;
@@ -74,6 +75,20 @@ final class RefreshFlightOperationsTest extends TestCase
             self::assertSame(OperationAttemptResult::Ok, $attempt?->result);
             self::assertSame(1, $attempt->count);
         }
+    }
+
+    public function testRecordsOnlyTheNumberOfFlightsWhoseFreeTextIsNotShown(): void
+    {
+        $named = FictionalOperation::snapshot(operations: [
+            FictionalOperation::flight(freeText: 'テスト用のJALを含む文'),
+            FictionalOperation::flight(flightNumber: 'ZZ1003'),
+        ]);
+
+        $this->refresh(new StubOperationProvider(['departure' => $named, 'arrival' => FictionalOperation::snapshot(Direction::Arrival)]));
+
+        self::assertSame(1, $this->store->findAttempt(Direction::Departure)?->omittedFreeText);
+        self::assertSame(0, $this->store->findAttempt(Direction::Arrival)?->omittedFreeText);
+        self::assertStringNotContainsString('テスト用の', var_export($this->logger->records, true));
     }
 
     public function testDeletesThePastDayEvenWhenTheFetchFails(): void
@@ -162,6 +177,7 @@ final class RefreshFlightOperationsTest extends TestCase
             new PruneFlightOperations($this->store, $lock, $this->clock, $this->logger),
             $this->clock,
             $this->logger,
+            new FreeTextPolicy(),
         )->execute();
     }
 

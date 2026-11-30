@@ -4,8 +4,13 @@
 {% set official_sentence = include('_official_status_sentence.html.twig')|trim %}
 {% set time_heading = is_departure ? '出発予定' : '到着予定' %}
 {% set states = enum('App\\Application\\DTO\\BoardState') %}
+{# Operation status: only on today's board and only while switched on. #}
+{% set operation = board.operation %}
+{% set operation_states = enum('App\\Application\\DTO\\OperationBoardState') %}
+{% set operation_enabled = operation.state is not same as(operation_states.Disabled) %}
+{% set operation_available = operation.state is same as(operation_states.Available) %}
 
-<section class="board" aria-labelledby="board-heading">
+<section class="board" aria-labelledby="board-heading"{% if operation_available %} data-operation-expires-in="{{ operation.expiresInSeconds }}"{% endif %}>
     <h2 id="board-heading">{{ is_departure ? '徳之島発（出発便）' : '徳之島着（到着便）' }}</h2>
 
     <dl class="board-meta">
@@ -25,7 +30,43 @@
         <dd>{{ board.sourceName ?? (board.state is same as(states.ReadFailed) ? '確認できません' : 'なし') }}</dd>
     </dl>
 
-    {% if board.state is same as(states.NeverFetched) or board.state is same as(states.ReadFailed) %}
+    {% if operation_available %}
+        {# Apart from the timetable's lines: another source and another time. #}
+        <dl class="board-meta operation-meta">
+            <dt>運航情報の生成時刻</dt>
+            <dd><time datetime="{{ operation.generatedAt|date('c') }}">{{ operation.generatedAt|date('Y年n月j日 H:i') }}</time>（日本時間）</dd>
+            <dt>運航情報の有効期限</dt>
+            <dd><time datetime="{{ operation.expiresAt|date('c') }}">{{ operation.expiresAt|date('Y年n月j日 H:i') }}</time>（日本時間）</dd>
+            <dt>運航情報の取得日時</dt>
+            <dd><time datetime="{{ operation.fetchedAt|date('c') }}">{{ operation.fetchedAt|date('Y年n月j日 H:i') }}</time>（日本時間）</dd>
+            <dt>運航情報の取得元</dt>
+            <dd>{{ operation.sourceName }}</dd>
+        </dl>
+    {% endif %}
+
+    {# Why there is no status, only above a timetable: without one, the
+       timetable's own message is enough. #}
+    {% if board.published and operation.state is same as(operation_states.None) %}
+        <div class="message message--error operation-notice" role="status">
+            <p class="message-title">運航情報を取得できません</p>
+            <p>更新停止／要公式確認</p>
+            <p>{{ official_sentence }}</p>
+        </div>
+    {% elseif board.published and operation.state is same as(operation_states.Expired) %}
+        <div class="message message--warning operation-notice" role="status">
+            <p class="message-title">最終取得から時間が経過しています</p>
+            <p>更新停止／要公式確認</p>
+            <p>{{ official_sentence }}</p>
+        </div>
+    {% endif %}
+
+    {% if not board.published and operation_available %}
+        {# Replaces the timetable's message (FR-010). #}
+        {{ include('board/_operation_list.html.twig', {
+            heading: '本日の運航情報',
+            description: '時刻表は表示できません。以下は、時刻表と照合していない運航情報です。',
+        }) }}
+    {% elseif board.state is same as(states.NeverFetched) or board.state is same as(states.ReadFailed) %}
         <div class="message message--error" role="status">
             <p class="message-title">運航情報を取得できません</p>
             <p>現在、本サイトでは便の情報を表示できません。{{ official_sentence }}</p>
@@ -53,7 +94,11 @@
 
         {% if not board.hasNoFlights %}
             {# Only where flights are listed: elsewhere "showing the timetable" would be false. #}
-            <p class="board-explanation">本サイトは時刻表を表示しています。当日の遅れや欠航は反映していません。{{ official_sentence }}</p>
+            {% if operation_enabled %}
+                <p class="board-explanation">便の予定は時刻表です。運航状況は、データ生成時刻の時点の情報です。{{ official_sentence }}</p>
+            {% else %}
+                <p class="board-explanation">本サイトは時刻表を表示しています。当日の遅れや欠航は反映していません。{{ official_sentence }}</p>
+            {% endif %}
         {% endif %}
 
         {% if board.hasNoFlights %}
@@ -68,8 +113,9 @@
                             <th scope="col">便名</th>
                             <th scope="col">区間</th>
                             <th scope="col">{{ time_heading }}</th>
-                            {# No 変更後（見込み） column until operation data is shown (Phase 2):
-                               an empty cell would read as "no change" (CLAUDE.md §6). #}
+                            {# No 変更後（見込み） column: an empty cell would read as "no
+                               change" (CLAUDE.md §6). The times of the operation data are in
+                               the status cell, only when the source gives them. #}
                             <th scope="col">運航状況</th>
                         </tr>
                     </thead>
@@ -79,8 +125,17 @@
                                 <th scope="row">{{ flight.flightNumber }}</th>
                                 <td>{{ flight.origin }} → {{ flight.destination }}</td>
                                 <td><time datetime="{{ flight.scheduledAt|date('c') }}">{{ flight.scheduledAt|date('H:i') }}</time></td>
-                                <td><span class="status {{ flight_status_modifier(flight.status) }}">{{ flight_status_label(flight.status) }}</span></td>
+                                <td>
+                                    {%- if flight.operation -%}
+                                        {{ include('board/_operation_status.html.twig', {row: flight.operation}) }}
+                                    {%- else -%}
+                                        <span class="status {{ flight_status_modifier(flight.status) }}">{{ flight_status_label(flight.status) }}</span>
+                                    {%- endif -%}
+                                </td>
                             </tr>
+                            {% if flight.operation %}
+                                {{ include('board/_operation_text.html.twig', {row: flight.operation, columns: 4}) }}
+                            {% endif %}
                         {% endfor %}
                     </tbody>
                 </table>
@@ -110,8 +165,17 @@
                                     <td>{{ flight.origin }} → {{ flight.destination }}</td>
                                     <td>備考参照</td>
                                     <td class="flight-note">{{ flight.note }}</td>
-                                    <td><span class="status {{ flight_status_modifier(flight.status) }}">{{ flight_status_label(flight.status) }}</span></td>
+                                    <td>
+                                        {%- if flight.operation -%}
+                                            {{ include('board/_operation_status.html.twig', {row: flight.operation}) }}
+                                        {%- else -%}
+                                            <span class="status {{ flight_status_modifier(flight.status()) }}">{{ flight_status_label(flight.status()) }}</span>
+                                        {%- endif -%}
+                                    </td>
                                 </tr>
+                                {% if flight.operation %}
+                                    {{ include('board/_operation_text.html.twig', {row: flight.operation, columns: 5}) }}
+                                {% endif %}
                             {% endfor %}
                         </tbody>
                     </table>
@@ -124,5 +188,9 @@
             <p class="message-title">運航情報を取得できません</p>
             <p>現在、本サイトでは便の情報を表示できません。{{ official_sentence }}</p>
         </div>
+    {% endif %}
+
+    {% if board.published and operation.unlinked is not empty %}
+        {{ include('board/_operation_list.html.twig', {heading: '時刻表の一覧にない運航情報', description: null}) }}
     {% endif %}
 </section>

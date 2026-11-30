@@ -11,9 +11,14 @@ use App\Application\DTO\GuidedDateRange;
 use App\Application\DTO\NotedFlightRow;
 use App\Application\DTO\TimetableEntry;
 use App\Application\Gate\WithdrawalCause;
+use App\Application\Operation\AttachTodayOperations;
+use App\Application\Operation\FreeTextPolicy;
+use App\Application\Operation\OperationSwitch;
+use App\Application\Port\OperationStoreInterface;
 use App\Application\UseCase\GetDailyFlights;
 use App\Domain\Flight\Direction;
 use App\Domain\Flight\FlightStatus;
+use App\Domain\Flight\OperationFreshnessPolicy;
 use App\Domain\Flight\ServiceDate;
 use App\Domain\Flight\TimetableFreshnessPolicy;
 use App\Domain\Flight\Weekday;
@@ -499,6 +504,15 @@ final class GetDailyFlightsTest extends TestCase
             $this->clock,
             self::SOURCE,
             $logger ?? new RecordingLogger(),
+            // Off: the operation status has its own test.
+            new AttachTodayOperations(
+                new OperationSwitch(''),
+                new OperationFreshnessPolicy('420', '60'),
+                $this->createStub(OperationStoreInterface::class),
+                new FreeTextPolicy(),
+                'テスト用の運航情報の取得元',
+                new RecordingLogger(),
+            ),
         );
     }
 
