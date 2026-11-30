@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Tests\Integration\Command;
 
 use App\Domain\Flight\Direction;
+use App\Domain\Flight\ServiceDate;
 use App\Infrastructure\Persistence\Doctrine\DoctrineTimetableDataPurger;
 use App\Infrastructure\Persistence\Doctrine\Entity\TimetableFetchRecord;
+use App\Tests\Support\FictionalOperation;
 use App\Tests\Support\ResetsDatabaseSchema;
+use App\Tests\Support\ResetsOperationStore;
 use App\Tests\Unit\Application\UseCase\SyncTimetableTest;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
@@ -27,6 +30,7 @@ final class PurgeTimetableDataCommandTest extends KernelTestCase
 {
     use ClockSensitiveTrait;
     use ResetsDatabaseSchema;
+    use ResetsOperationStore;
 
     // Looked for in the database file after the purge.
     private const FLIGHT_NUMBER = 'ZZ9876';
@@ -41,6 +45,8 @@ final class PurgeTimetableDataCommandTest extends KernelTestCase
         $kernel = self::bootKernel();
         $container = self::getContainer();
         self::resetDatabaseSchema($container);
+        self::deleteOperationDatabase();
+        $container->get('test.operation_store')->replace(FictionalOperation::snapshot(), new \DateTimeImmutable('2026-11-16T03:00:00Z'));
         $this->connection = $container->get(EntityManagerInterface::class)->getConnection();
         // Some SQLite builds turn secure_delete on by default (the CI runner's
         // does). With it on, DELETE zeroes the bytes itself and the file checks
@@ -72,6 +78,7 @@ final class PurgeTimetableDataCommandTest extends KernelTestCase
         // The journal mode is stored in the file, so a WAL test must not leak it.
         $this->connection->executeStatement('PRAGMA journal_mode = DELETE');
         parent::tearDown();
+        self::deleteOperationDatabase();
     }
 
     public function testPurgeDeletesEveryRowAndRewritesTheFile(): void
@@ -95,6 +102,25 @@ final class PurgeTimetableDataCommandTest extends KernelTestCase
 
         self::assertFalse($this->fileContains(self::FLIGHT_NUMBER), 'The flight number is still in the database file.');
         self::assertFalse($this->fileContains(self::REASON), 'The withdrawal reason is still in the database file.');
+    }
+
+    public function testPurgeDeletesTheOperationStatusToo(): void
+    {
+        self::assertSame(Command::SUCCESS, $this->tester->execute(['--confirm' => true]));
+
+        self::assertNull(self::getContainer()->get('test.operation_store')->find(Direction::Departure, ServiceDate::fromString('2026-11-16')));
+        self::assertMatchesRegularExpression('/operation_snapshot\s+1 rows deleted/', $this->tester->getDisplay());
+    }
+
+    public function testAnUnreadableOperationStoreFailsButPurgesTheTimetable(): void
+    {
+        file_put_contents(self::operationDatabasePath(), str_repeat('TEST ONLY: not a database. ', 100));
+
+        self::assertSame(Command::FAILURE, $this->tester->execute(['--confirm' => true]));
+
+        self::assertStringContainsString('Operation status was NOT deleted', $this->tester->getDisplay());
+        self::assertStringNotContainsString('[OK]', $this->tester->getDisplay());
+        self::assertEquals([0, 0, 0, 0, 0], $this->countRows());
     }
 
     public function testInWalModeTheMainFileIsCheckpointed(): void
@@ -205,7 +231,7 @@ final class PurgeTimetableDataCommandTest extends KernelTestCase
 
         self::assertSame(Command::FAILURE, $this->tester->execute(['--confirm' => true]));
 
-        self::assertStringContainsString('Nothing was deleted.', $this->tester->getDisplay());
+        self::assertStringContainsString('The timetable purge failed', $this->tester->getDisplay());
         foreach (['timetable_flight' => 2, 'timetable_gate_version' => 1, 'timetable_gate_withdrawal' => 1, 'timetable_gate_manual_withdrawal' => 1] as $table => $rows) {
             self::assertEquals($rows, $this->connection->fetchOne('SELECT COUNT(*) FROM '.$table), $table);
         }
@@ -223,7 +249,7 @@ final class PurgeTimetableDataCommandTest extends KernelTestCase
         }
 
         self::assertSame(Command::FAILURE, $status);
-        self::assertStringContainsString('Nothing was deleted.', $this->tester->getDisplay());
+        self::assertStringContainsString('The timetable purge failed', $this->tester->getDisplay());
         self::assertEquals([2, 2, 1, 1, 1], $this->countRows());
     }
 

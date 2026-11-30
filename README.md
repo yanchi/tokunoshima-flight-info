@@ -35,6 +35,18 @@ ODPT のアクセストークンなどの認証情報は、開発では `.env.lo
 | `CONTACT_FROM` | 問い合わせメールの差出人アドレス。さくらのレンタルサーバーでは、SMTP 認証のアドレスと同じにする（未確認）。どの画面にも出さない |
 | `MAILER_DSN` | メール送信の接続先（例：`smtp://ユーザー名:パスワード@ホスト:587`。`@` は `%40`、パスワードの記号は URL エンコード）。パスワードを含むので `.env.local` か本番の実環境変数にだけ置き、Git にコミットしない。既定の `null://null` は何も送らない。本番では `null://` と `native://` をデプロイ前チェックで拒み、`/contact` も 503 にする |
 
+### 運航状況（当日の遅れ・欠航など）を手元で確かめる
+
+本番では無効（`docs/data-source-verification.md` §10 の判定が No-Go）。手元では、`.env.local` に `ODPT_CONSUMER_KEY` と `OPERATION_STATUS_ENABLED=1` を書くと、当日分を取得して表示できる。
+
+```sh
+php bin/console app:operation:sync    # 当日の出発・到着情報を取得して保存する（有効期限は数分なので、見る間は約2分ごとに実行する）
+php -S 127.0.0.1:8000 -t public
+php bin/console app:operation:prune   # 翌日に実行して、前日分を消す
+```
+
+保存先は `var/operation/`（時刻表の DB とは別のファイル）。取得した内容はコミットしない。生の応答を別に保存した場合も、翌日に削除する。仕様は `specs/001-flight-operation-status/`。
+
 ## 開発コマンド
 
 ```sh

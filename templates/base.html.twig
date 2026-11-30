@@ -10,6 +10,10 @@
         {% endblock %}
 
         {% block javascripts %}
+            {# Child templates set operation_expiry on a page with usable operation status. #}
+            {% if operation_expiry|default(false) %}
+                <script src="/scripts/operation-expiry.js" defer></script>
+            {% endif %}
         {% endblock %}
 
         {# Dev only: never load third-party scripts in production even if the variable leaks in. #}

@@ -1,6 +1,7 @@
 {% extends 'base.html.twig' %}
 
 {% set is_departure = board.direction.value == 'departure' %}
+{% set operation_expiry = board.operation.expiresInSeconds is not null %}
 {% set day = board.date.toDateTime|date('n月j日') %}
 
 {% block title %}{{ day }}の{{ is_departure ? '出発便' : '到着便' }} | {{ parent() }}{% endblock %}

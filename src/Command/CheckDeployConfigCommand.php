@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace App\Command;
 
 use App\Application\Contact\MailAddress;
+use App\Application\Operation\OperationSwitch;
+use App\Domain\Flight\OperationFreshnessPolicy;
 use App\Domain\Flight\TimetableFreshnessPolicy;
 use App\Infrastructure\Contact\MailerDsnCheck;
+use Doctrine\DBAL\Tools\DsnParser;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Filesystem\Path;
 
 /**
  * Run before every production deploy. Fails while a setting required for
@@ -35,6 +39,14 @@ final class CheckDeployConfigCommand extends Command
         #[Autowire(env: 'MAILER_DSN')]
         private readonly string $mailerDsn,
         private readonly TimetableFreshnessPolicy $timetableFreshnessPolicy,
+        private readonly OperationSwitch $operationSwitch,
+        private readonly OperationFreshnessPolicy $operationFreshnessPolicy,
+        #[Autowire(env: 'ODPT_CONSUMER_KEY')]
+        private readonly string $odptConsumerKey,
+        #[Autowire(env: 'resolve:OPERATION_DATABASE_URL')]
+        private readonly string $operationDatabaseUrl,
+        #[Autowire(env: 'resolve:DATABASE_URL')]
+        private readonly string $databaseUrl,
     ) {
         parent::__construct();
     }
@@ -70,6 +82,23 @@ final class CheckDeployConfigCommand extends Command
             $missing[] = 'TIMETABLE_WARN_AFTER_SECONDS / TIMETABLE_SUSPEND_AFTER_SECONDS';
         }
 
+        // Only while it is switched on: the settings are unused otherwise.
+        if ($this->operationSwitch->isEnabled()) {
+            if (!$this->operationFreshnessPolicy->isValid()) {
+                $missing[] = 'OPERATION_MAX_AGE_SECONDS / OPERATION_FUTURE_TOLERANCE_SECONDS';
+            }
+            if ('' === trim($this->odptConsumerKey)) {
+                $missing[] = 'ODPT_CONSUMER_KEY';
+            }
+            // A file of its own: the timetable's file is backed up, and a past
+            // day must not stay in a backup (FR-020). Only the same file is
+            // refused here; compose.prod.yml fixes the path outside the volume.
+            $operationFile = self::sqliteFile($this->operationDatabaseUrl);
+            if (null === $operationFile || $operationFile === self::sqliteFile($this->databaseUrl)) {
+                $missing[] = 'OPERATION_DATABASE_URL';
+            }
+        }
+
         if ([] !== $missing) {
             $errorOutput->writeln(\sprintf('<error>Unset or invalid settings (empty, placeholder or out of range): %s</error>', implode(', ', $missing)));
 
@@ -79,5 +108,26 @@ final class CheckDeployConfigCommand extends Command
         $output->writeln('Deploy settings OK.');
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * @return ?string the file of a SQLite URL, without "." and ".." parts;
+     *                 null when the URL names no SQLite file
+     */
+    private static function sqliteFile(string $url): ?string
+    {
+        try {
+            $params = new DsnParser(['sqlite' => 'pdo_sqlite'])->parse($url);
+        } catch (\Doctrine\DBAL\Exception) {
+            return null;
+        }
+        $path = $params['path'] ?? '';
+        if ('pdo_sqlite' !== ($params['driver'] ?? null) || '' === $path || ':memory:' === $path) {
+            return null;
+        }
+
+        $real = realpath($path);
+
+        return false !== $real ? $real : Path::canonicalize($path);
     }
 }

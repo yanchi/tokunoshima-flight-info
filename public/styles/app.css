@@ -14,6 +14,12 @@
     box-sizing: border-box;
 }
 
+/* A `display` rule below must not bring back what is hidden, such as expired
+   operation status. */
+[hidden] {
+    display: none !important;
+}
+
 body {
     margin: 0;
     font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;

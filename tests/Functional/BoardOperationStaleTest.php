@@ -159,6 +159,56 @@ final class BoardOperationStaleTest extends WebTestCase
         $this->assertNamesNoAirline();
     }
 
+    public function testAnOpenPageKnowsWhenItsStatusExpires(): void
+    {
+        $this->publishDeparture();
+        $this->storeOperations([FictionalOperation::flight()]);
+
+        $crawler = $this->client->request('GET', '/');
+
+        // 08:30:00 now; generated at 08:29:00 with a 7 minute limit, valid until 08:36:00.
+        self::assertSame('360', $crawler->filter('section.board')->attr('data-operation-expires-in'));
+        self::assertSelectorExists('script[src="/scripts/operation-expiry.js"][defer]');
+        // Hidden until the script shows it.
+        self::assertSelectorExists('[data-operation-stale][hidden]');
+        self::assertSelectorTextContains('[data-operation-stale]', '情報が古くなりました。再読み込みしてください');
+        // The same body as a page built after the expiry.
+        self::assertSelectorTextContains('[data-operation-stale]', '運航状況（遅延・欠航など）を表示できません。');
+        self::assertSelectorTextContains('[data-operation-stale]', '更新停止／要公式確認');
+        self::assertSelectorTextContains('[data-operation-stale]', self::OFFICIAL_SENTENCE);
+        self::assertSame('再読み込み', $crawler->filter('[data-operation-stale] a')->text());
+        self::assertSame('/', $crawler->filter('[data-operation-stale] a')->attr('href'));
+        // What a flight row and the explanation fall back to.
+        self::assertSelectorExists('table.flights [data-operation-value][data-operation-fallback="運航状況未確認"]');
+        self::assertStringStartsWith(
+            '本サイトは時刻表を表示しています。当日の遅れや欠航は反映していません。',
+            (string) $crawler->filter('.board-explanation')->attr('data-operation-fallback'),
+        );
+    }
+
+    public function testAPageWithoutUsableStatusLoadsNoScript(): void
+    {
+        $this->publishDeparture();
+
+        $this->client->request('GET', '/');
+
+        self::assertSelectorNotExists('script[src="/scripts/operation-expiry.js"]');
+        self::assertSelectorNotExists('[data-operation-stale]');
+    }
+
+    public function testAPageWithoutATimetableAlsoExpires(): void
+    {
+        $this->storeOperations([FictionalOperation::flight()]);
+
+        $this->client->request('GET', '/');
+
+        self::assertSelectorExists('section.board[data-operation-expires-in]');
+        self::assertSelectorExists('script[src="/scripts/operation-expiry.js"]');
+        self::assertSelectorExists('[data-operation-stale][hidden]');
+        // The heading and the description go with the list.
+        self::assertSelectorExists('.operation-unlinked[data-operation-value] h3');
+    }
+
     private function publishDeparture(): void
     {
         $this->publishTimetable([FictionalTimetable::departure('ZZ1001', Weekday::Monday, '09:00')]);

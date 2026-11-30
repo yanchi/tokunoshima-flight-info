@@ -15,7 +15,6 @@ use App\Application\DTO\UnlinkedOperationRow;
 use App\Application\Port\OperationStoreInterface;
 use App\Domain\Flight\Direction;
 use App\Domain\Flight\FlightNumber;
-use App\Domain\Flight\OperationFreshnessPolicy;
 use App\Domain\Flight\ServiceDate;
 use Psr\Log\LoggerInterface;
 
@@ -32,7 +31,7 @@ final readonly class AttachTodayOperations
      */
     public function __construct(
         private OperationSwitch $switch,
-        private OperationFreshnessPolicy $freshnessPolicy,
+        private JudgeOperationSnapshot $judge,
         private OperationStoreInterface $store,
         private FreeTextPolicy $freeTextPolicy,
         private string $operationSourceName,
@@ -62,25 +61,9 @@ final readonly class AttachTodayOperations
             return self::without($board, OperationBoardState::None);
         }
 
-        if (null === $snapshot || [] === $snapshot->operations || $this->freshnessPolicy->isFutureDated($snapshot->fetchedAt, $now)) {
-            return self::without($board, OperationBoardState::None);
-        }
-
-        // The whole direction goes by its earliest expiry (FR-012).
-        $generatedAt = null;
-        $expiresAt = null;
-        foreach ($snapshot->operations as $operation) {
-            $until = $this->freshnessPolicy->expiresAt($operation->generatedAt, $operation->validUntil);
-            // Null only with invalid settings: nothing is shown then.
-            if (null === $until || $this->freshnessPolicy->isFutureDated($operation->generatedAt, $now)) {
-                return self::without($board, OperationBoardState::None);
-            }
-            $expiresAt = min($expiresAt ?? $until, $until);
-            $generatedAt = min($generatedAt ?? $operation->generatedAt, $operation->generatedAt);
-        }
-        // The expiry instant itself is still within it.
-        if ($now > $expiresAt) {
-            return self::without($board, OperationBoardState::Expired);
+        $judgement = $this->judge->judge($snapshot, $now);
+        if (null === $snapshot || null === $judgement->generatedAt || null === $judgement->expiresAt) {
+            return self::without($board, $judgement->state);
         }
 
         [$flights, $notedFlights, $unlinked] = $this->link($board, $snapshot->operations);
@@ -88,11 +71,11 @@ final readonly class AttachTodayOperations
         return $board->withOperation(
             new BoardOperation(
                 OperationBoardState::Available,
-                $generatedAt,
-                $expiresAt,
+                $judgement->generatedAt,
+                $judgement->expiresAt,
                 $snapshot->fetchedAt,
                 $this->operationSourceName,
-                $expiresAt->getTimestamp() - $now->getTimestamp(),
+                $judgement->expiresAt->getTimestamp() - $now->getTimestamp(),
                 $unlinked,
             ),
             $flights,

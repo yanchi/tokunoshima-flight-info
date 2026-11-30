@@ -9,7 +9,8 @@ set -eu
 # `docker compose exec` run as root would otherwise make bin/release (www-data)
 # fail, and `restart: unless-stopped` would then loop until the container is
 # recreated.
-mkdir -p var/data var/cache var/log var/share
+# var/operation is a tmpfs in compose.prod.yml, mounted owned by root.
+mkdir -p var/data var/cache var/log var/share var/operation
 rm -rf var/cache/prod
 chown -R www-data:www-data var
 

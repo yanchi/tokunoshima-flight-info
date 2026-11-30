@@ -11,8 +11,15 @@ use App\Application\Port\OperationLockInterface;
  */
 final class PassThroughOperationLock implements OperationLockInterface
 {
+    public bool $held = false;
+
     public function runExclusively(callable $callback): mixed
     {
-        return $callback();
+        $this->held = true;
+        try {
+            return $callback();
+        } finally {
+            $this->held = false;
+        }
     }
 }

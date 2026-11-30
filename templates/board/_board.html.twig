@@ -2,6 +2,7 @@
    Expects `board` (DailyFlightBoard). #}
 {% set is_departure = board.direction.value == 'departure' %}
 {% set official_sentence = include('_official_status_sentence.html.twig')|trim %}
+{% set timetable_only_explanation = '本サイトは時刻表を表示しています。当日の遅れや欠航は反映していません。' %}
 {% set time_heading = is_departure ? '出発予定' : '到着予定' %}
 {% set states = enum('App\\Application\\DTO\\BoardState') %}
 {# Operation status: Disabled unless the board is today's and it is switched on. #}
@@ -41,6 +42,14 @@
             <dt>運航情報の取得元</dt>
             <dd>{{ operation.sourceName }}</dd>
         </dl>
+        {# Shown by operation-expiry.js once the status above has expired. #}
+        <div class="message message--warning operation-stale" role="alert" data-operation-stale hidden>
+            <p class="message-title">情報が古くなりました。再読み込みしてください</p>
+            <p>運航状況（遅延・欠航など）を表示できません。</p>
+            <p>更新停止／要公式確認</p>
+            <p>{{ official_sentence }}</p>
+            <p><a href="{{ app.request.requestUri }}">再読み込み</a></p>
+        </div>
     {% endif %}
 
     {# Why there is no status, only above a timetable: without one, the
@@ -97,9 +106,9 @@
             {# Only where flights are listed: elsewhere "showing the timetable" would be false. #}
             {# Without usable status there is no generation time to point to. #}
             {% if operation_available %}
-                <p class="board-explanation">便の予定は時刻表です。運航状況は、データ生成時刻の時点の情報です。{{ official_sentence }}</p>
+                <p class="board-explanation" data-operation-fallback="{{ timetable_only_explanation }}{{ official_sentence }}">便の予定は時刻表です。運航状況は、データ生成時刻の時点の情報です。{{ official_sentence }}</p>
             {% else %}
-                <p class="board-explanation">本サイトは時刻表を表示しています。当日の遅れや欠航は反映していません。{{ official_sentence }}</p>
+                <p class="board-explanation">{{ timetable_only_explanation }}{{ official_sentence }}</p>
             {% endif %}
         {% endif %}
 
@@ -129,7 +138,7 @@
                                 <td><time datetime="{{ flight.scheduledAt|date('c') }}">{{ flight.scheduledAt|date('H:i') }}</time></td>
                                 <td>
                                     {%- if flight.operation -%}
-                                        {{ include('board/_operation_status.html.twig', {row: flight.operation}) }}
+                                        {{ include('board/_operation_status.html.twig', {row: flight.operation, fallback: flight_status_label(flight.status)}) }}
                                     {%- else -%}
                                         <span class="status {{ flight_status_modifier(flight.status) }}">{{ flight_status_label(flight.status) }}</span>
                                     {%- endif -%}
@@ -169,7 +178,7 @@
                                     <td class="flight-note">{{ flight.note }}</td>
                                     <td>
                                         {%- if flight.operation -%}
-                                            {{ include('board/_operation_status.html.twig', {row: flight.operation}) }}
+                                            {{ include('board/_operation_status.html.twig', {row: flight.operation, fallback: flight_status_label(flight.status())}) }}
                                         {%- else -%}
                                             <span class="status {{ flight_status_modifier(flight.status()) }}">{{ flight_status_label(flight.status()) }}</span>
                                         {%- endif -%}

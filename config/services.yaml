@@ -116,6 +116,10 @@ services:
     App\Application\Port\TimetableProviderInterface:
         alias: App\Infrastructure\Provider\Odpt\OdptTimetableProvider
 
+    App\Application\UseCase\CheckOperationHealth:
+        arguments:
+            $logger: '@monolog.logger.operation_sync'
+
     App\Application\UseCase\GetDailyFlights:
         arguments:
             $timetableSourceName: '公共交通オープンデータセンター'

@@ -2,6 +2,7 @@
 
 {% set nav_current = 'board' %}
 {% set is_departure = board.direction.value == 'departure' %}
+{% set operation_expiry = board.operation.expiresInSeconds is not null %}
 
 {% block title %}本日の{{ is_departure ? '出発便' : '到着便' }} | {{ parent() }}{% endblock %}
 

@@ -41,8 +41,10 @@
 | `CONTACT_RECIPIENT` / `CONTACT_FROM` / `MAILER_DSN` | 問い合わせの3設定 | どの画面にも出さない。`MAILER_DSN` は `smtp://ユーザー名:パスワード@ホスト:587`（`@` は `%40`、記号は URL エンコード。compose が読むので `$` は `$$`）。`null://` `native://` は拒まれる。`CONTACT_FROM` は `MAILER_DSN` の認証と同じアドレスにする（さくらで必要かは未確認） |
 | `ODPT_CONSUMER_KEY` | ODPT のアクセストークン（本番は 2026-11-30 に設定） | `docs/data-source-verification.md` §7 手順 6 の判定が Go になった後に設定する。許諾が終わったら消す（§2「許諾終了時の削除」。`.env.production` から消し、`dc up -d` でコンテナを作り直す。`restart` では変わらない） |
 | `TIMETABLE_WARN_AFTER_SECONDS` / `TIMETABLE_SUSPEND_AFTER_SECONDS` | 既定（259200 / 604800） | `0 < 警告 < 停止 ≤ 604800` を満たすこと |
+| `OPERATION_STATUS_ENABLED` | 空（無効） | `1` のときだけ、運航情報（当日の遅れ・欠航など）を取得して表示する。**Go 判定（`docs/data-source-verification.md` §10）の前は設定しない。** 有効にするには `ODPT_CONSUMER_KEY` も要る |
+| `OPERATION_MAX_AGE_SECONDS` / `OPERATION_FUTURE_TOLERANCE_SECONDS` | 既定（420 / 60） | データ生成時刻からの表示の上限と、未来の時刻の許容（秒） |
 
-`compose.prod.yml` が固定する値（`.env.production` では変えない）：`APP_ENV=prod`、`APP_DEBUG=0`、`DATABASE_URL`（ボリューム `/var/www/html/var/data/tkn.db`）、`SYMFONY_TRUSTED_PROXIES=REMOTE_ADDR`、`LOCK_DSN`（イメージの既定 `flock`）。`DEFAULT_URI` と `APP_SHARE_DIR` は `.env` の既定のまま（本番で変える必要があるかは未確認）。
+`compose.prod.yml` が固定する値（`.env.production` では変えない）：`APP_ENV=prod`、`APP_DEBUG=0`、`DATABASE_URL`（ボリューム `/var/www/html/var/data/tkn.db`）、`OPERATION_DATABASE_URL`（tmpfs の `/var/www/html/var/operation/operation.db`。当日分だけで、ボリュームにもバックアップにも入れない。コンテナを作り直すと消え、次の同期で取り直す）、`SYMFONY_TRUSTED_PROXIES=REMOTE_ADDR`、`LOCK_DSN`（イメージの既定 `flock`）。`DEFAULT_URI` と `APP_SHARE_DIR` は `.env` の既定のまま（本番で変える必要があるかは未確認）。
 
 `SYMFONY_TRUSTED_PROXIES=REMOTE_ADDR` は、コンテナに届くのがホスト nginx だけ（`127.0.0.1` にだけ公開）という前提で、直前の接続元を信頼する。設定しないと、全員が1つの接続元として数えられ、`/contact` の送信回数の枠（接続元ごとに 1 時間 5 回）を全員で共有して止まる（`docs/data-source-verification.md` §8「問い合わせフォーム」）。本番で、2つの接続元の送信回数の枠が分かれることを確認した（2026-11-30）。
 
@@ -93,8 +95,8 @@
 
    バックアップには ODPT 由来の時刻表が入る。ODPT が許諾した DB の保存は「時刻表は次の取得まで」（`docs/data-source-verification.md` §9 M1）なので、**バックアップを残す期間は未決定**（事務局には確認していない）。決めるまでは、リリースが成功して手順 4 の確認が済んだら、そのバックアップを消す。許諾が終わったときは、`backups/` も削除の対象（同文書 §2「許諾終了時の削除」手順 7）。
 
-2. cron の同期を止める（crontab の行をコメントアウト）。そのあと、動いている同期が終わるのを待つ（`flock /tmp/tkn-sync.lock true`。cron と同じロックのファイルで、同期1回は最悪で約 240 秒）。待たずに切り替えると、同期はコンテナの停止（30 秒後に強制終了）で途中で切れる。**許諾が終わった後のデプロイ（`docs/data-source-verification.md` §2「許諾終了時の削除」手順 8）では、手順 5 で cron を戻さない。**
-3. `.env.production` の `APP_IMAGE` を新しい SHA に書き換え、`dc pull && dc up -d --wait`（healthy にならなければ 0 以外で返る）。コンテナが作り直され、entrypoint が `bin/release`（設定の確認 → migrate → キャッシュ）を実行する。公開中のコンテナで `bin/release` を手で実行しない（`var/cache/prod` を消すため）。
+2. cron の同期を止める（crontab の行をコメントアウト。運航情報の2行を登録した後は、それも）。そのあと、動いている同期が終わるのを待つ（`flock /tmp/tkn-sync.lock true`。cron と同じロックのファイルで、同期1回は最悪で約 240 秒。運航情報は `flock /tmp/tkn-operation-sync.lock true`）。待たずに切り替えると、同期はコンテナの停止（30 秒後に強制終了）で途中で切れる。**許諾が終わった後のデプロイ（`docs/data-source-verification.md` §2「許諾終了時の削除」手順 8）では、手順 5 で同期の cron を戻さない。**
+3. `compose.prod.yml` が変わったコミットのときは、VPS のファイルを置き直す（運航情報の tmpfs と環境変数を加えたコミットは、これに当たる。古いファイルのままだと、`.env.production` に運航情報の設定を書いてもコンテナに渡らない）。`.env.production` の `APP_IMAGE` を新しい SHA に書き換え、`dc pull && dc up -d --wait`（healthy にならなければ 0 以外で返る）。コンテナが作り直され、entrypoint が `bin/release`（設定の確認 → migrate → キャッシュ）を実行する。公開中のコンテナで `bin/release` を手で実行しない（`var/cache/prod` を消すため）。
 4. `dc ps` で healthy を確認し、`dc logs --tail=50 app` にエラーがないことを見る。`deploy/nginx/error-5xx.html` が変わったコミットのときは、`install -m 644` で `static/` に置き直す（静的なファイルなので nginx の reload は要らない）。vhost が変わったときは、`sudo nginx -t && sudo systemctl reload nginx`。
 5. cron を戻す（許諾が終わった後は戻さない。`docs/data-source-verification.md` §2 手順 8 のとおり、cron に `app:timetable:sync` がないこと、キーがないことを確かめる）。
 
@@ -131,6 +133,29 @@ VPS の cron から、起動中のコンテナの中で実行する：
 - パイプで `logger` に渡すと、同期の終了コード（取得失敗などで 1）は cron に届かない。終了コードは監視せず、下記「監視」の `/health` で気づく。ただし、同期が失敗し始めてから `/health` が `stale` になるまで、警告の閾値（既定 3 日）かかる。
 - 手動コマンドも同じコンテナで：`dc exec -u www-data app php bin/console app:timetable:gate set ...`（`www-data` で実行する。root だと、ログやキャッシュが root 所有になる）。
 
+### 運航情報の同期と削除（Go 判定の後に登録する）
+
+**Go 判定（`docs/data-source-verification.md` §10）の前は、次の2行を登録しない。** 判定の後に、`.env.production` に `OPERATION_STATUS_ENABLED=1` を入れて `dc up -d` でコンテナを作り直し、登録する。
+
+```cron
+*/2 * * * * cd /opt/tokunoshima-flight-info && flock -n /tmp/tkn-operation-sync.lock docker compose -f compose.prod.yml --env-file .env.production exec -T -u www-data app php bin/console app:operation:sync 2>&1 | logger -t tkn-operation-sync
+*/10 * * * * cd /opt/tokunoshima-flight-info && flock -n /tmp/tkn-operation-prune.lock docker compose -f compose.prod.yml --env-file .env.production exec -T -u www-data app php bin/console app:operation:prune 2>&1 | logger -t tkn-operation-prune
+```
+
+- `-u www-data` で実行する（root で作った DB ファイルは、画面を作る www-data が書けない）。
+- `flock` のファイルは、時刻表の同期とも、互いにも別にする（同じにすると、同じ分に始まる削除が飛ばされる）。
+- `app:operation:prune` は、今日（日本時間）でない分を消す。取得が止まっていても、日付の切り替わりから1時間以内に消す（仕様 SC-006）。
+- ログには、方向・結果・件数・失敗の理由・呼び出しの残り回数だけが出る（便名・状態・時刻・自由記述は出さない）。syslog の保存期間は未決定。
+- 同期は1日 720 回で、呼び出しは2方向で1日 1440 回（再試行を最大まで行って 4320 回）。
+
+### 運航情報の表示をすぐに止める
+
+1. `.env.production` の `OPERATION_STATUS_ENABLED` を空にして、`dc up -d` でコンテナを作り直す（`restart` では変わらない）。作り直すと、tmpfs の運航情報も消える。
+2. cron の `app:operation:sync` を外す（無効の間は何も取得しない）。**`app:operation:prune` は残す。**
+3. `/` に運航状況が出ないことと、`/health` の `operation` が `disabled` であることを確かめる。
+
+止める前に開かれた画面には、その有効期限まで（長くて約7分）、状況が残る（画面の処理が動かない端末では、再読み込みまで残る）。
+
 ## 監視
 
 `.github/workflows/monitor.yml` が、1時間おきに `https://flight.isl-mentor.com/health` を呼び、200 でなければ（60秒おきに3回試して）実行を失敗にする。照合済みの期間の終わりの予告は、`.github/workflows/expiry-notice.yml` が1日1回（09:23 JST）確かめ、`expiring` なら失敗にする（予告を毎時の失敗にすると、14日間、他の異常が埋もれるため）。
@@ -144,7 +169,17 @@ VPS の cron から、起動中のコンテナの中で実行する：
 | `suspended` | 503 | ある方向の時刻表を出していない（ゲートから外れた、照合済みの期間が終わった、公開停止の閾値超過、未取得、閾値が無効など）。同期のログを見る |
 | `error` | 503 | DB を読めない |
 
-- 応答には方向ごとの状態と、最終取得からの経過秒数だけを出す。時刻表の内容は出さない。
+- 上の表の `status` は時刻表のもの。運航情報は `operation` に分けて出す（`status` が `disabled`・`ok`・`stale` と、方向ごとの `status`・`fetchAgeSeconds`）。**HTTP は、時刻表と運航情報のどちらかが異常なら 503。** 503 で時刻表の `status` が `ok` なら、`operation` を見る。
+
+  | `operation.status` | 意味と対応 |
+  | --- | --- |
+  | `disabled` | 無効。HTTP には影響しない |
+  | `ok` | 両方向に、有効期限内の情報がある |
+  | `stale` | どちらかの方向に、有効期限内の情報がない（取得の失敗、空の応答、期限切れ、読めない、設定が不正）。運航情報の同期のログ（`tkn-operation-sync`）を見る |
+
+- **未確認：** 有効にすると、運航時間帯の外や日付が変わった直後に、有効期限内の情報がなくなって `stale`（503）になる可能性がある。提供元の夜間の応答は観測していない。有効にする前に、運航情報の監視を時刻表の監視と分ける（2026-11-30 運営者決定。Go 判定の条件。方法は未決定・未実装）。
+- 監視は1時間おきなので、短い停止は見逃す。
+- 応答には方向ごとの状態と、最終取得からの経過秒数だけを出す。時刻表と運航情報の内容は出さない。
 - コンテナの `HEALTHCHECK` は `/about` のまま（データが古いだけで再起動させないため）。
 - **限界（GitHub の公式文書、2026-11-30 確認）：** 定期実行は遅れることがあり、負荷が高いと実行されないこともある。公開リポジトリでは、60日間リポジトリに動きがないと定期実行が自動で止まる。通知の宛先は、文書によって「ワークフローを作った利用者」「cron の記述を最後に変えた利用者」と書かれている。手動で実行した失敗の通知は運営者に届いた（2026-11-30）。**定期実行の失敗の通知が届くことは未確認**。
 
@@ -156,7 +191,7 @@ VPS の cron から、起動中のコンテナの中で実行する：
 
 **DNS を向けて certbot を実行した時点で、サイトはインターネットから見える。** **このサイトは、2026-11-30 に一般に公開した**（運営者の判断。その時点では時刻表は公開していない。上記「初回の準備」の 6。時刻表は同日のうちに公開した。下記「時刻表の公開」）。下記の未チェックの項目と、実機での表示の確認は、公開の後に残っている。
 
-スモークテスト（`scripts/verify-prod.sh`、CI で毎回）が確かめること：設定が空・`APP_ENV` が prod でないときにコンテナが起動しない、起動して healthy になる、各ページが 200・不正な日付が 400、404 の画面に例外が出ない、`.env` などが配信されない、`APP_ENV`・`SYMFONY_TRUSTED_PROXIES` が PHP に届く、SQLite のファイルが www-data 所有で migrate 済み、再起動しても起動する。**スモークテストは、本番の VPS・ホスト nginx・実際のメール送信を確かめない。**
+スモークテスト（`scripts/verify-prod.sh`、CI で毎回）が確かめること：設定が空・`APP_ENV` が prod でないときにコンテナが起動しない、起動して healthy になる、各ページが 200・不正な日付が 400、404 の画面に例外が出ない、`.env` などが配信されない、`APP_ENV`・`SYMFONY_TRUSTED_PROXIES` が PHP に届く、SQLite のファイルが www-data 所有で migrate 済み、再起動しても起動する、運航情報が既定で無効（`/health` も `disabled`）、`var/operation` が tmpfs で www-data が DB を作れて、バックアップするボリュームに入らず、作り直すと消える、有効で ODPT のキーがないとデプロイ前チェックが失敗する。**スモークテストは、本番の VPS・ホスト nginx・実際のメール送信を確かめない。**
 
 ### Phase 1 MVP の公開の確認（2026-11-30 に公開済み。`docs/data-source-verification.md` §10 の 8）
 

@@ -150,6 +150,25 @@ final readonly class SqliteOperationStore implements OperationStoreInterface
         return (int) $this->connection->executeStatement('DELETE FROM operation_snapshot WHERE service_date <> ?', [$today->toString()]);
     }
 
+    public function purgeAll(): array
+    {
+        $deleted = ['operation_snapshot' => 0, 'operation_attempt' => 0];
+        // Both tables are made together, so one stands for both.
+        if (!$this->hasTable('operation_snapshot')) {
+            return $deleted;
+        }
+        $this->prepare();
+
+        // All or nothing, so that "not deleted" in the report is true.
+        return $this->connection->transactional(function () use ($deleted): array {
+            foreach (array_keys($deleted) as $table) {
+                $deleted[$table] = (int) $this->connection->executeStatement('DELETE FROM '.$table);
+            }
+
+            return $deleted;
+        });
+    }
+
     /**
      * Before every write: the directory, the pragma (which lasts only as long
      * as the connection) and the tables.

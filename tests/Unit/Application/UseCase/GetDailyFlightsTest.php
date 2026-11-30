@@ -13,6 +13,7 @@ use App\Application\DTO\TimetableEntry;
 use App\Application\Gate\WithdrawalCause;
 use App\Application\Operation\AttachTodayOperations;
 use App\Application\Operation\FreeTextPolicy;
+use App\Application\Operation\JudgeOperationSnapshot;
 use App\Application\Operation\OperationSwitch;
 use App\Application\Port\OperationStoreInterface;
 use App\Application\UseCase\GetDailyFlights;
@@ -507,7 +508,7 @@ final class GetDailyFlightsTest extends TestCase
             // Off: the operation status has its own test.
             new AttachTodayOperations(
                 new OperationSwitch(''),
-                new OperationFreshnessPolicy('420', '60'),
+                new JudgeOperationSnapshot(new OperationFreshnessPolicy('420', '60')),
                 $this->createStub(OperationStoreInterface::class),
                 new FreeTextPolicy(),
                 'テスト用の運航情報の取得元',
