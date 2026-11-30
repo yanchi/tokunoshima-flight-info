@@ -174,7 +174,7 @@ final class BoardOperationTest extends WebTestCase
         $crawler = $this->client->request('GET', '/');
 
         self::assertSame([['ZZ1001', 'TKN → ZZZ', '09:00', '運航状況未確認']], $this->rows($crawler, '.board > .table-wrap table.flights'));
-        self::assertSelectorTextSame('.operation-unlinked[data-operation-value] h3', '時刻表の一覧にない運航情報');
+        self::assertSelectorTextSame('.operation-unlinked[data-operation-value] h3', '時刻表の便と結び付けていない運航情報');
         self::assertSame(
             [['ZZ9001 ZZ9002', 'TKN →', '臨時便 運航情報の予定 09:00 見込み 09:10']],
             $this->rows($crawler, '.operation-unlinked table'),

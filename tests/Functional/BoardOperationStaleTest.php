@@ -146,6 +146,7 @@ final class BoardOperationStaleTest extends WebTestCase
         $this->client->request('GET', '/about');
 
         self::assertSelectorTextContains('main', '運航状況は約2分ごとに取得します。有効期限を過ぎた情報は表示しません。');
+        self::assertSelectorTextContains('main', '運航状況を表示できないときは「更新停止／要公式確認」と表示します。');
         self::assertSelectorTextContains('main', '時刻表しかない便は「運航状況未確認」と表示し');
         self::assertSelectorTextNotContains('main', '運航状況（遅延・欠航など）は表示していません。');
         $this->assertNamesNoAirline();
@@ -170,7 +171,10 @@ final class BoardOperationStaleTest extends WebTestCase
     {
         self::assertResponseIsSuccessful();
         self::assertSelectorTextSame('.operation-notice .message-title', $title);
+        self::assertSelectorTextContains('.operation-notice', '運航状況（遅延・欠航など）を表示できません。');
         self::assertSelectorTextContains('.operation-notice', '更新停止／要公式確認');
+        // No generation time is on the page, so the explanation must not point to one.
+        self::assertSelectorTextContains('.board-explanation', '当日の遅れや欠航は反映していません。');
         self::assertSelectorTextContains('.operation-notice', self::OFFICIAL_SENTENCE);
         self::assertSelectorTextContains('table.flights', 'ZZ1001');
         self::assertSelectorTextContains('table.flights', '運航状況未確認');

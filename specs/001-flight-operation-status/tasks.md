@@ -66,7 +66,7 @@ description: "当日の運航状況の表示（Phase 2）のタスク"
 - [X] T022 [P] [US1] `src/Presentation/Twig/FlightBoardExtension.php` に、`OperationStatus` と発着方向から文言を返す関数を追加する。今の `FlightStatus` の関数は変えない
 - [X] T023 [US1] `src/Application/DTO/` の `FlightRow`、`NotedFlightRow`、`DailyFlightBoard` に運航情報（行ごと、運航情報だけの便、方向の表示状態 `disabled|available|none|expired`、生成時刻、有効期限）を持たせる。時刻表が表示できない状態でも運航情報だけの便を持てるよう、`DailyFlightBoard` の不変条件を直す
 - [X] T024 [US1] `src/Application/UseCase/GetDailyFlights.php`：当日だけ運航情報を読み、data-model.md「結び付け」のとおりに結び付ける。運航情報の読み出しの失敗は時刻表の表示に影響させず、`none` と同じにして例外のクラス名とエラーコードだけを記録する（テストで確かめる）
-- [X] T025 [US1] `templates/board/_board.html.twig` と `public/styles/app.css`：contracts/ui.md の配置（列を増やさない。状況の欄に「運航情報の予定 HH:MM」「見込み HH:MM」、自由記述は行の下）、「運航情報の生成時刻」「運航情報の有効期限」「運航情報の取得日時」「運航情報の取得元」（公共交通オープンデータセンター）、「時刻表の一覧にない運航情報」の枠、時刻表が出せないときの「本日の運航情報」（説明「時刻表は表示できません。以下は、時刻表と照合していない運航情報です。」）、`data-operation-value` と `data-operation-expires-in`
+- [X] T025 [US1] `templates/board/_board.html.twig` と `public/styles/app.css`：contracts/ui.md の配置（列を増やさない。状況の欄に「運航情報の予定 HH:MM」「見込み HH:MM」、自由記述は行の下）、「運航情報の生成時刻」「運航情報の有効期限」「運航情報の取得日時」「運航情報の取得元」（公共交通オープンデータセンター）、「時刻表の便と結び付けていない運航情報」の枠、時刻表が出せないときの「本日の運航情報」（説明「時刻表は表示できません。以下は、時刻表と照合していない運航情報です。」）、`data-operation-value` と `data-operation-expires-in`
 
 **Checkpoint**: 手元で実データを表示できる
 
@@ -77,7 +77,7 @@ description: "当日の運航状況の表示（Phase 2）のタスク"
 **Independent Test**: 取得失敗と期限切れを起こし、状況と時刻が消えて案内に置き換わる。US1 と同じ PR（2）で出す。
 
 - [X] T026 [P] [US2] `tests/Functional/BoardOperationStaleTest.php`：spec.md の User Story 2 の受け入れシナリオ 1、2、4〜7（開いた画面の 3 は T030）。「方向ごとの状態と表示」の全行
-- [X] T027 [US2] `templates/board/_board.html.twig`：`none` は「運航情報を取得できません」＋「更新停止／要公式確認」、`expired` は「最終取得から時間が経過しています」＋「更新停止／要公式確認」、どちらも公式運航情報の案内文を続ける
+- [X] T027 [US2] `templates/board/_board.html.twig`：`none` は「運航情報を取得できません」、`expired` は「最終取得から時間が経過しています」の見出し。本文はどちらも「運航状況（遅延・欠航など）を表示できません。」＋「更新停止／要公式確認」で、公式運航情報の案内文を続ける
 - [X] T028 [US2] `templates/board/_board.html.twig`、`templates/info/about.html.twig`、`templates/info/sources.html.twig`：有効なときだけ、contracts/ui.md の承認済みの文言に差し替える（無効なら今のまま。FR-011）。`/about` の「時刻表しかない便は…」は残す
 - [X] T029 [US2] 運航状況を含みうる応答（有効なときの `/` と `/flights` の当日）に `Cache-Control: no-store` を付ける（`src/Presentation/Controller/BoardController.php`）。`tests/Functional/BoardOperationStaleTest.php` で確かめる
 
