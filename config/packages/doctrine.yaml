@@ -1,7 +1,17 @@
 doctrine:
     dbal:
-        url: '%env(resolve:DATABASE_URL)%'
-        profiling_collect_backtrace: '%kernel.debug%'
+        default_connection: default
+        connections:
+            default:
+                url: '%env(resolve:DATABASE_URL)%'
+                profiling_collect_backtrace: '%kernel.debug%'
+            # Today's operation status: DBAL only, no ORM and no migrations.
+            # Neither SQL nor parameters are logged, because they hold the
+            # flights (specs/001-flight-operation-status, FR-018).
+            operation:
+                url: '%env(resolve:OPERATION_DATABASE_URL)%'
+                logging: false
+                profiling: false
     orm:
         validate_xml_mapping: true
         naming_strategy: doctrine.orm.naming_strategy.underscore
