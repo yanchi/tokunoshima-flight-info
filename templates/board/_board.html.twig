@@ -51,6 +51,11 @@
             </div>
         {% endif %}
 
+        {% if not board.hasNoFlights %}
+            {# Only where flights are listed: elsewhere "showing the timetable" would be false. #}
+            <p class="board-explanation">本サイトは時刻表を表示しています。当日の遅れや欠航は反映していません。{{ official_sentence }}</p>
+        {% endif %}
+
         {% if board.hasNoFlights %}
             <p class="board-empty">本サイトで取得した時刻表には、この日の便がありません。{{ official_sentence }}</p>
         {% elseif board.flights is empty %}
