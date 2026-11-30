@@ -172,6 +172,11 @@ final class BoardOperationStaleTest extends WebTestCase
         // Hidden until the script shows it.
         self::assertSelectorExists('[data-operation-stale][hidden]');
         self::assertSelectorTextContains('[data-operation-stale]', '情報が古くなりました。再読み込みしてください');
+        // The same body as a page built after the expiry.
+        self::assertSelectorTextContains('[data-operation-stale]', '運航状況（遅延・欠航など）を表示できません。');
+        self::assertSelectorTextContains('[data-operation-stale]', '更新停止／要公式確認');
+        self::assertSelectorTextContains('[data-operation-stale]', self::OFFICIAL_SENTENCE);
+        self::assertSame('再読み込み', $crawler->filter('[data-operation-stale] a')->text());
         self::assertSame('/', $crawler->filter('[data-operation-stale] a')->attr('href'));
         // What a flight row and the explanation fall back to.
         self::assertSelectorExists('table.flights [data-operation-value][data-operation-fallback="運航状況未確認"]');

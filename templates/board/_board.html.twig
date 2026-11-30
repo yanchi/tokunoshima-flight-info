@@ -45,6 +45,9 @@
         {# Shown by operation-expiry.js once the status above has expired. #}
         <div class="message message--warning operation-stale" role="alert" data-operation-stale hidden>
             <p class="message-title">情報が古くなりました。再読み込みしてください</p>
+            <p>運航状況（遅延・欠航など）を表示できません。</p>
+            <p>更新停止／要公式確認</p>
+            <p>{{ official_sentence }}</p>
             <p><a href="{{ app.request.requestUri }}">再読み込み</a></p>
         </div>
     {% endif %}
