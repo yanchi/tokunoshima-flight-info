@@ -23,8 +23,10 @@
 - デプロイの手順で、両方を止めて戻す
 - 公開を停止した後も、`app:operation:prune` は残す
 
-## `/health`
-`operation` を追加する：`{"status": "disabled|ok|stale", "departure": {"status", "fetchAgeSeconds"}, "arrival": {...}}`。有効なときに、どちらかの方向に期限内の情報がなければ `stale` とし、HTTP 503。無効なら `{"status": "disabled"}` だけを返し、今の全体の結果と HTTP を変えない。上の `status`（時刻表）は運航情報の状態で変えない。便の中身は出さない。
+## `/health/operation`
+時刻表の `/health` と分け、アドレスと HTTP ステータスを別にする（FR-026・FR-027。2026-12-01 運営者決定）。応答は `{"status": "disabled|ok|stale", "departure": {"status", "fetchAgeSeconds"}, "arrival": {...}}`。有効なときに、どちらかの方向に期限内の情報がなければ `stale` とし、HTTP 503。無効なら `{"status": "disabled"}` だけを返し、HTTP 200。`/health` は時刻表だけを返し、運航情報を含めない。便の中身は出さない。
+
+外からの監視は `.github/workflows/operation-monitor.yml`（時刻表の `monitor.yml` とは別）。実行は日本時間 07:17〜20:17 の毎時に限り、時間帯の外は確かめない（2026-12-01 運営者決定）。
 
 ## ログ
 専用のチャンネル。方向、結果、件数、失敗の理由（位置と項目名）、呼び出しの残り回数だけ。認証情報、便名、状態、時刻、自由記述は出さない。

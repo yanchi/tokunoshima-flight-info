@@ -75,7 +75,7 @@ src/
 ├── Infrastructure/
 │   ├── Provider/Odpt/        OdptOperationClient, OdptOperationMapper, OdptOperationProvider
 │   └── Persistence/Operation/ SqliteOperationStore
-├── Presentation/             表示ラベル、Cache-Control、/health の追加項目
+├── Presentation/             表示ラベル、Cache-Control、/health/operation
 └── Command/                  app:operation:sync, app:operation:prune
 templates/board/              状況の欄、運航情報だけの一覧
 public/scripts/               operation-expiry.js
