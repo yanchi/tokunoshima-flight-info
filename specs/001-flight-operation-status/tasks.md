@@ -90,7 +90,7 @@ description: "当日の運航状況の表示（Phase 2）のタスク"
 
 **Goal**: 監視、削除、停止ができる。
 
-**Independent Test**: 無効なら画面が変わらない、日付が変わった後に前日分が残らない、取得の異常が `/health` で分かる。
+**Independent Test**: 無効なら画面が変わらない、日付が変わった後に前日分が残らない、取得の異常が `/health/operation` で分かる。
 
 - [X] T032 [P] [US3] `tests/Functional/HealthTest.php` に `operation`（`disabled|ok|stale`、方向ごとの `status` と `fetchAgeSeconds`）を追加する。無効なら今の全体の結果と HTTP を変えない。`stale` は 503。便の中身を出さない
 - [X] T033 [US3] `src/Application/UseCase/CheckOperationHealth.php` を作り、`src/Presentation/Controller/HealthController.php` に追加する
@@ -112,6 +112,9 @@ description: "当日の運航状況の表示（Phase 2）のタスク"
 - [ ] T044 実データ1日分で画面と提供元を突き合わせ、`docs/data-source-verification.md` に書く（SC-005）
 - [ ] T045 当日を過ぎた情報が残る場所（VPS のスナップショット、スワップ、ログ、端末のバックアップ）を確かめて `docs/data-source-verification.md` に書く（U-11）
 - [ ] T046 未決事項ごとの扱いと Go / No-Go を `docs/data-source-verification.md` §10 に記録する
+
+### 監視の分離（2026-12-01 追加）
+- [X] T047 運航情報の監視を `/health/operation` と `operation-monitor.yml` に分ける（FR-027。contracts/operations.md）。T032・T033 の `/health` の `operation` は、これで置き換えた
 
 ## Dependencies & Execution Order
 

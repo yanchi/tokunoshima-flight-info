@@ -179,7 +179,8 @@ ok 'cron path: sync command exists' \
 echo '== operation status is off by default and kept in memory only'
 in_app() { compose exec -T -u www-data app "$@"; }
 ok 'OPERATION_STATUS_ENABLED is empty' "$(compose exec -T app printenv OPERATION_STATUS_ENABLED)" ''
-contains '/health reports it as disabled' "$(curl -s "$BASE/health")" '"operation":{"status":"disabled"}'
+ok 'GET /health/operation' "$(code "$BASE/health/operation")" '200'
+contains '/health/operation reports it as disabled' "$(curl -s "$BASE/health/operation")" '"status":"disabled"'
 ok 'var/operation is a tmpfs' \
     "$(compose exec -T app grep -c ' /var/www/html/var/operation tmpfs ' /proc/mounts | tr -d '\r')" '1'
 # Enabled for this one command only. There is no ODPT key, so the client refuses

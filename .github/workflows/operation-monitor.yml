@@ -1,0 +1,33 @@
+name: Operation monitor
+
+# 運航情報の状態を外から確かめる（docs/deploy.md「監視」）。時刻表の監視（monitor.yml）と
+# 分け、運航情報の異常で時刻表の異常の通知が埋もれないようにする。
+# 無効の間は 200 が返り、失敗しない。
+on:
+  schedule:
+    # 日本時間 07:17〜20:17 の毎時（運営者決定、2026-12-01）。時間帯の外は確かめない
+    - cron: '17 22,23,0-11 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  health:
+    name: Operation status
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      # デプロイ中の一時的な失敗で通知しないよう、間隔をあけて再試行する
+      - name: GET /health/operation
+        run: |
+          for attempt in 1 2 3; do
+            rm -f body.json
+            code=$(curl -sS --max-time 20 -o body.json -w '%{http_code}' https://flight.isl-mentor.com/health/operation) || code=000
+            echo "attempt ${attempt}: HTTP ${code}"
+            cat body.json 2>/dev/null || true
+            echo
+            [ "$code" = 200 ] && exit 0
+            [ "$attempt" = 3 ] || sleep 60
+          done
+          exit 1

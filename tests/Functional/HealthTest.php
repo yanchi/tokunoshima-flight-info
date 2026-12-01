@@ -204,17 +204,25 @@ final class HealthTest extends WebTestCase
         $this->assertHealth(503, ['status' => 'error', 'directions' => []]);
     }
 
+    public function testSwitchedOffOperationStatusIsOk(): void
+    {
+        $this->client->request('GET', '/health/operation');
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertResponseHeaderSame('X-Robots-Tag', 'noindex');
+        self::assertSame('{"status":"disabled"}', $this->client->getResponse()->getContent());
+    }
+
     /**
      * @param array<string, mixed> $expected
      */
     private function assertHealth(int $code, array $expected): void
     {
-        // Operation status is off by default, which changes nothing else.
-        self::assertSame($expected + ['operation' => ['status' => 'disabled']], $this->get($code));
+        self::assertSame($expected, $this->get($code));
     }
 
     /**
-     * @return array{status: string, directions: array<string, array{status: string, fetchAgeSeconds: int|null}>, operation: array{status: string}}
+     * @return array{status: string, directions: array<string, array{status: string, fetchAgeSeconds: int|null}>}
      */
     private function get(int $code): array
     {
@@ -222,7 +230,7 @@ final class HealthTest extends WebTestCase
 
         self::assertResponseStatusCodeSame($code);
 
-        /** @var array{status: string, directions: array<string, array{status: string, fetchAgeSeconds: int|null}>, operation: array{status: string}} $body */
+        /** @var array{status: string, directions: array<string, array{status: string, fetchAgeSeconds: int|null}>} $body */
         $body = json_decode((string) $this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
 
         return $body;

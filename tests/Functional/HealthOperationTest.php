@@ -12,7 +12,7 @@ use Symfony\Component\Clock\Clock;
 use Symfony\Component\Clock\MockClock;
 
 /**
- * The `operation` part of /health while operation status is switched on
+ * /health/operation while operation status is switched on
  * (specs/001-flight-operation-status/contracts/operations.md). No timetable
  * is published here, so the timetable part stays healthy. TEST ONLY data.
  */
@@ -26,12 +26,11 @@ final class HealthOperationTest extends WebTestCase
 
         $body = $this->health(200);
 
-        self::assertSame('not_published', $body['status']);
         self::assertSame([
             'status' => 'ok',
             'departure' => ['status' => 'ok', 'fetchAgeSeconds' => 30],
             'arrival' => ['status' => 'ok', 'fetchAgeSeconds' => 30],
-        ], $body['operation']);
+        ], $body);
     }
 
     public function testNothingStoredIsStale(): void
@@ -39,12 +38,11 @@ final class HealthOperationTest extends WebTestCase
         $body = $this->health(503);
 
         // The timetable part still tells the two faults apart (FR-026).
-        self::assertSame('not_published', $body['status']);
         self::assertSame([
             'status' => 'stale',
             'departure' => ['status' => 'stale', 'fetchAgeSeconds' => null],
             'arrival' => ['status' => 'stale', 'fetchAgeSeconds' => null],
-        ], $body['operation']);
+        ], $body);
     }
 
     public function testOneDirectionWithoutStatusIsStale(): void
@@ -57,7 +55,7 @@ final class HealthOperationTest extends WebTestCase
             'status' => 'stale',
             'departure' => ['status' => 'ok', 'fetchAgeSeconds' => 30],
             'arrival' => ['status' => 'stale', 'fetchAgeSeconds' => null],
-        ], $body['operation']);
+        ], $body);
     }
 
     public function testExpiredStatusIsStaleWithItsAge(): void
@@ -68,7 +66,7 @@ final class HealthOperationTest extends WebTestCase
 
         $body = $this->health(503);
 
-        self::assertSame(['status' => 'stale', 'fetchAgeSeconds' => 391], $body['operation']['departure']);
+        self::assertSame(['status' => 'stale', 'fetchAgeSeconds' => 391], $body['departure']);
     }
 
     public function testTheExpiryInstantIsStillOk(): void
@@ -76,7 +74,7 @@ final class HealthOperationTest extends WebTestCase
         $this->storeBoth();
         Clock::set(new MockClock('2026-11-15T23:36:00+00:00'));
 
-        self::assertSame('ok', $this->health(200)['operation']['status']);
+        self::assertSame('ok', $this->health(200)['status']);
     }
 
     public function testNoFlightDataIsInTheResponse(): void
@@ -99,7 +97,16 @@ final class HealthOperationTest extends WebTestCase
 
         $body = $this->health(503);
 
-        self::assertSame(['status' => 'stale', 'fetchAgeSeconds' => null], $body['operation']['departure']);
+        self::assertSame(['status' => 'stale', 'fetchAgeSeconds' => null], $body['departure']);
+    }
+
+    public function testAStaleOperationDoesNotChangeTheTimetableHealth(): void
+    {
+        // Nothing is stored, so /health/operation is 503 here.
+        $this->client->request('GET', '/health');
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame('{"status":"not_published","directions":{}}', $this->client->getResponse()->getContent());
     }
 
     private function storeBoth(): void
@@ -109,14 +116,14 @@ final class HealthOperationTest extends WebTestCase
     }
 
     /**
-     * @return array{status: string, operation: array{status: string, departure: array{status: string, fetchAgeSeconds: ?int}, arrival: array{status: string, fetchAgeSeconds: ?int}}}
+     * @return array{status: string, departure: array{status: string, fetchAgeSeconds: ?int}, arrival: array{status: string, fetchAgeSeconds: ?int}}
      */
     private function health(int $code): array
     {
-        $this->client->request('GET', '/health');
+        $this->client->request('GET', '/health/operation');
         self::assertResponseStatusCodeSame($code);
 
-        /** @var array{status: string, operation: array{status: string, departure: array{status: string, fetchAgeSeconds: ?int}, arrival: array{status: string, fetchAgeSeconds: ?int}}} $body */
+        /** @var array{status: string, departure: array{status: string, fetchAgeSeconds: ?int}, arrival: array{status: string, fetchAgeSeconds: ?int}} $body */
         $body = json_decode((string) $this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
 
         return $body;
