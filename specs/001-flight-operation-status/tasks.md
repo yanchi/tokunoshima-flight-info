@@ -111,7 +111,7 @@ description: "当日の運航状況の表示（Phase 2）のタスク"
 - [x] T043 夕方以降・深夜0時前後・`dct:valid` の実際の更新間隔を観測し、`docs/data-source-verification.md` に書く（U-4〜U-6）
 - [x] T044 実データの 1 時点（SC-005）で画面と提供元を突き合わせ、`docs/data-source-verification.md` に書く（SC-005）
 - [x] T045 当日を過ぎた情報が残る場所（VPS のスナップショット、スワップ、ログ、端末のバックアップ）を確かめて `docs/data-source-verification.md` に書く（U-11）
-- [x] T046 未決事項ごとの扱いと Go / No-Go を `docs/data-source-verification.md` §10 に記録する（2026-12-02 に記録。Go（条件付き）。有効化は未実施）
+- [x] T046 未決事項ごとの扱いと Go / No-Go を `docs/data-source-verification.md` §10 に記録する（2026-12-02 に記録。Go（条件付き）。同日 11:31 に本番で有効化した）
 
 ### 監視の分離（2026-12-01 追加）
 - [X] T047 運航情報の監視を `/health/operation` と `operation-monitor.yml` に分ける（FR-027。contracts/operations.md）。T032・T033 の `/health` の `operation` は、これで置き換えた
