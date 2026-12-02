@@ -37,7 +37,7 @@ ODPT のアクセストークンなどの認証情報は、開発では `.env.lo
 
 ### 運航状況（当日の遅れ・欠航など）を手元で確かめる
 
-本番では無効（`docs/data-source-verification.md` §10 の判定が No-Go）。手元では、`.env.local` に `ODPT_CONSUMER_KEY` と `OPERATION_STATUS_ENABLED=1` を書くと、当日分を取得して表示できる。
+本番では 2026-12-02 から有効（`docs/data-source-verification.md` §10 の判定は Go（条件付き））。手元では、`.env.local` に `ODPT_CONSUMER_KEY` と `OPERATION_STATUS_ENABLED=1` を書くと、当日分を取得して表示できる。
 
 ```sh
 php bin/console app:operation:sync    # 当日の出発・到着情報を取得して保存する（有効期限は数分なので、見る間は約2分ごとに実行する）
