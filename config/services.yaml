@@ -22,6 +22,7 @@ parameters:
     # Off unless exactly '1'. The numbers are raw strings validated by
     # OperationFreshnessPolicy, like the timetable thresholds above.
     env(OPERATION_STATUS_ENABLED): ''
+    env(OPERATION_ALERT_ENABLED): ''
     env(OPERATION_MAX_AGE_SECONDS): '420'
     env(OPERATION_FUTURE_TOLERANCE_SECONDS): '60'
     env(OPERATION_DATABASE_URL): 'sqlite:///%kernel.project_dir%/var/operation/operation_%kernel.environment%.db'
@@ -80,6 +81,20 @@ services:
     App\Application\Operation\OperationSwitch:
         arguments:
             $enabled: '%env(OPERATION_STATUS_ENABLED)%'
+
+    # Mails the operator when operation status shows a cancellation or another
+    # irregular status (FR-028). Off unless the setting is exactly "1".
+    App\Application\Operation\OperationAlertSwitch:
+        arguments:
+            $enabled: '%env(OPERATION_ALERT_ENABLED)%'
+
+    App\Application\Operation\NotifyOperationAlerts:
+        arguments:
+            $logger: '@monolog.logger.operation_sync'
+
+    App\Infrastructure\Notification\MailerOperationAlertNotifier:
+        arguments:
+            $logger: '@monolog.logger.operation_sync'
 
     App\Domain\Flight\OperationFreshnessPolicy:
         arguments:

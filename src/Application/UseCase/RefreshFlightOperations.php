@@ -7,7 +7,9 @@ namespace App\Application\UseCase;
 use App\Application\DTO\FlightOperation;
 use App\Application\DTO\OperationAttempt;
 use App\Application\DTO\OperationAttemptResult;
+use App\Application\DTO\OperationSnapshot;
 use App\Application\Operation\FreeTextPolicy;
+use App\Application\Operation\NotifyOperationAlerts;
 use App\Application\Operation\OperationSwitch;
 use App\Application\Port\OperationFetchFailed;
 use App\Application\Port\OperationLockInterface;
@@ -39,6 +41,7 @@ final readonly class RefreshFlightOperations
         private ClockInterface $clock,
         private LoggerInterface $logger,
         private FreeTextPolicy $freeTextPolicy,
+        private NotifyOperationAlerts $alerts,
     ) {
     }
 
@@ -61,20 +64,29 @@ final readonly class RefreshFlightOperations
         }
 
         $notSaved = [];
+        $saved = [];
         foreach (Direction::cases() as $direction) {
-            if (!$this->refresh($direction)) {
+            if (!$this->refresh($direction, $saved)) {
                 $notSaved[] = $direction;
             }
+        }
+
+        // After both directions are stored: a mail waits for the mail server,
+        // and must not hold back the other direction's fetch (CLAUDE.md §8).
+        foreach ($saved as $snapshot) {
+            $this->alert($snapshot);
         }
 
         return new OperationRefreshReport(true, $notSaved, $pruneFailed);
     }
 
     /**
+     * @param list<OperationSnapshot> $saved receives the snapshot when it was stored
+     *
      * @return bool false when the direction got no new data because of a
      *              failure or an empty response
      */
-    private function refresh(Direction $direction): bool
+    private function refresh(Direction $direction, array &$saved): bool
     {
         $context = ['direction' => $direction->value];
 
@@ -125,8 +137,19 @@ final readonly class RefreshFlightOperations
             fn (FlightOperation $operation): bool => !$this->freeTextPolicy->allows($operation->summaryJa, $operation->textJa),
         ));
         $this->record($direction, OperationAttemptResult::Ok, $count, omittedFreeText: $omitted);
+        $saved[] = $snapshot;
 
         return true;
+    }
+
+    private function alert(OperationSnapshot $snapshot): void
+    {
+        try {
+            $this->alerts->execute($snapshot);
+        } catch (\Throwable $e) {
+            // The data is saved: a failed alert never fails the fetch (FR-028).
+            $this->logger->error('Operation alert failed ({exception}, code {code}).', ['direction' => $snapshot->direction->value, 'exception' => $e::class, 'code' => $e->getCode()]);
+        }
     }
 
     private function record(Direction $direction, OperationAttemptResult $result, int $count = 0, ?string $reason = null, int $omittedFreeText = 0): void

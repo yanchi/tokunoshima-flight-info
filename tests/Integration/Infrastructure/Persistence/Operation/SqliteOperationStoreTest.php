@@ -166,17 +166,76 @@ final class SqliteOperationStoreTest extends TestCase
         $this->store->replace(FictionalOperation::snapshot(), self::now());
         $this->store->replace(FictionalOperation::snapshot(Direction::Arrival), self::now());
         $this->store->saveAttempt(new OperationAttempt(Direction::Departure, self::now(), OperationAttemptResult::Ok, 1));
+        $this->store->saveAlertedCounts(Direction::Departure, self::today(), ['cancelled' => 1]);
 
-        self::assertSame(['operation_snapshot' => 2, 'operation_attempt' => 1], $this->store->purgeAll());
+        self::assertSame(['operation_snapshot' => 2, 'operation_attempt' => 1, 'operation_alert' => 1], $this->store->purgeAll());
 
         self::assertNull($this->store->find(Direction::Departure, self::today()));
         self::assertNull($this->store->findAttempt(Direction::Departure));
         self::assertStringNotContainsString('ZZ1001', (string) file_get_contents($this->path));
     }
 
+    public function testAlertedCountsAreKeptPerDirectionAndDay(): void
+    {
+        self::assertSame([], $this->store->findAlertedCounts(Direction::Departure, self::today()));
+
+        $this->store->saveAlertedCounts(Direction::Departure, self::today(), ['cancelled' => 2]);
+        $this->store->saveAlertedCounts(Direction::Departure, self::today(), ['cancelled' => 2, 'indefinite' => 1]);
+
+        self::assertSame(['cancelled' => 2, 'indefinite' => 1], $this->store->findAlertedCounts(Direction::Departure, self::today()));
+        self::assertSame([], $this->store->findAlertedCounts(Direction::Arrival, self::today()));
+        self::assertSame([], $this->store->findAlertedCounts(Direction::Departure, ServiceDate::fromString('2026-11-17')));
+    }
+
+    public function testSavingKeepsTheLargerCountOfEachStatus(): void
+    {
+        $this->store->saveAlertedCounts(Direction::Departure, self::today(), ['cancelled' => 2, 'indefinite' => 1]);
+        // A run that overlapped and read older counts cannot take any back.
+        $this->store->saveAlertedCounts(Direction::Departure, self::today(), ['cancelled' => 1, 'other' => 1]);
+
+        self::assertSame(['cancelled' => 2, 'other' => 1, 'indefinite' => 1], $this->store->findAlertedCounts(Direction::Departure, self::today()));
+    }
+
+    public function testADamagedAlertRecordCountsAsNothingTold(): void
+    {
+        $this->store->saveAlertedCounts(Direction::Departure, self::today(), ['cancelled' => 1]);
+
+        foreach (['not json', '"text"', '{"cancelled":"many","x":0,"y":-1}', '[1,2]'] as $damaged) {
+            $this->connection->executeStatement('UPDATE operation_alert SET counts = ?', [$damaged]);
+            self::assertSame([], $this->store->findAlertedCounts(Direction::Departure, self::today()), $damaged);
+        }
+    }
+
+    public function testADatabaseMadeBeforeTheAlertTableStillWorks(): void
+    {
+        $this->store->replace(FictionalOperation::snapshot(), self::now());
+        $this->connection->executeStatement('DROP TABLE operation_alert');
+
+        self::assertSame([], $this->store->findAlertedCounts(Direction::Departure, self::today()));
+        self::assertSame(0, $this->store->prune(self::today()));
+
+        $this->store->saveAlertedCounts(Direction::Departure, self::today(), ['cancelled' => 1]);
+        self::assertSame(['cancelled' => 1], $this->store->findAlertedCounts(Direction::Departure, self::today()));
+
+        $this->connection->executeStatement('DROP TABLE operation_alert');
+        self::assertSame(['operation_snapshot' => 1, 'operation_attempt' => 0, 'operation_alert' => 0], $this->store->purgeAll());
+    }
+
+    public function testPruneDeletesTheAlertedCountsOfOtherDays(): void
+    {
+        $this->store->replace(FictionalOperation::snapshot(), self::now());
+        $this->store->saveAlertedCounts(Direction::Departure, ServiceDate::fromString('2026-11-15'), ['cancelled' => 1]);
+        $this->store->saveAlertedCounts(Direction::Arrival, self::today(), ['cancelled' => 1]);
+
+        $this->store->prune(self::today());
+
+        self::assertSame([], $this->store->findAlertedCounts(Direction::Departure, ServiceDate::fromString('2026-11-15')));
+        self::assertSame(['cancelled' => 1], $this->store->findAlertedCounts(Direction::Arrival, self::today()));
+    }
+
     public function testPurgeAllWithoutAFileCreatesNothing(): void
     {
-        self::assertSame(['operation_snapshot' => 0, 'operation_attempt' => 0], $this->store->purgeAll());
+        self::assertSame(['operation_snapshot' => 0, 'operation_attempt' => 0, 'operation_alert' => 0], $this->store->purgeAll());
         self::assertFileDoesNotExist($this->path);
     }
 

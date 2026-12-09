@@ -111,6 +111,56 @@ final readonly class SqliteOperationStore implements OperationStoreInterface
         );
     }
 
+    public function findAlertedCounts(Direction $direction, ServiceDate $day): array
+    {
+        if (!$this->hasTable('operation_alert')) {
+            return [];
+        }
+
+        $counts = $this->connection->fetchOne('SELECT counts FROM operation_alert WHERE direction = ? AND service_date = ?', [$direction->value, $day->toString()]);
+        if (!\is_string($counts)) {
+            return [];
+        }
+
+        try {
+            $decoded = json_decode($counts, true, 512, \JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return [];
+        }
+
+        // A damaged value counts as "nothing told yet": the operator may be
+        // mailed again, which is safer than not at all.
+        if (!\is_array($decoded)) {
+            return [];
+        }
+        $valid = [];
+        foreach ($decoded as $status => $number) {
+            if (\is_string($status) && \is_int($number) && $number > 0) {
+                $valid[$status] = $number;
+            }
+        }
+
+        return $valid;
+    }
+
+    public function saveAlertedCounts(Direction $direction, ServiceDate $day, array $counts): void
+    {
+        $this->prepare();
+
+        // Read again and keep the larger count of each status, so that two
+        // runs that overlap (one started by hand) cannot take a count back.
+        $this->connection->transactional(function () use ($direction, $day, $counts): void {
+            $merged = $counts;
+            foreach ($this->findAlertedCounts($direction, $day) as $status => $number) {
+                $merged[$status] = max($number, $merged[$status] ?? 0);
+            }
+            $this->connection->executeStatement(
+                'REPLACE INTO operation_alert (direction, service_date, counts) VALUES (?, ?, ?)',
+                [$direction->value, $day->toString(), json_encode($merged, \JSON_THROW_ON_ERROR)],
+            );
+        });
+    }
+
     public function findAttempt(Direction $direction): ?OperationAttempt
     {
         if (!$this->hasTable('operation_attempt')) {
@@ -147,13 +197,16 @@ final readonly class SqliteOperationStore implements OperationStoreInterface
             self::formatUtc($today->addDays(1)->toDateTime()),
         ]);
 
+        // Counts only, but they too belong to one day.
+        $this->connection->executeStatement('DELETE FROM operation_alert WHERE service_date <> ?', [$today->toString()]);
+
         return (int) $this->connection->executeStatement('DELETE FROM operation_snapshot WHERE service_date <> ?', [$today->toString()]);
     }
 
     public function purgeAll(): array
     {
-        $deleted = ['operation_snapshot' => 0, 'operation_attempt' => 0];
-        // Both tables are made together, so one stands for both.
+        $deleted = ['operation_snapshot' => 0, 'operation_attempt' => 0, 'operation_alert' => 0];
+        // The tables are made together, so one stands for all.
         if (!$this->hasTable('operation_snapshot')) {
             return $deleted;
         }
@@ -186,6 +239,7 @@ final readonly class SqliteOperationStore implements OperationStoreInterface
         $this->connection->executeStatement('PRAGMA secure_delete = ON');
         $this->connection->executeStatement('CREATE TABLE IF NOT EXISTS operation_snapshot (direction TEXT PRIMARY KEY NOT NULL, service_date TEXT NOT NULL, fetched_at TEXT NOT NULL, operations TEXT NOT NULL)');
         $this->connection->executeStatement('CREATE TABLE IF NOT EXISTS operation_attempt (direction TEXT PRIMARY KEY NOT NULL, finished_at TEXT NOT NULL, result TEXT NOT NULL, flight_count INTEGER NOT NULL, reason TEXT, omitted_free_text INTEGER NOT NULL)');
+        $this->connection->executeStatement('CREATE TABLE IF NOT EXISTS operation_alert (direction TEXT PRIMARY KEY NOT NULL, service_date TEXT NOT NULL, counts TEXT NOT NULL)');
     }
 
     /**
