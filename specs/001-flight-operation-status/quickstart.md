@@ -16,6 +16,7 @@ php bin/console app:operation:sync && php -S 127.0.0.1:8000 -t public
 ```
 - `/` を開き、提供元の内容と画面を突き合わせる（SC-005）。2分ごとに同期を実行する。
 - `.env.local` に `OPERATION_STATUS_ENABLED=1` を書いていないと、`app:operation:sync` は何も取得せずに成功で終わる。
+- フラグを環境変数で渡す場合、`php -S` は `-d variables_order=EGPCS` を付けないと環境変数を読まず、画面と `/health/operation` が「無効」のままになる（`app:operation:sync` は環境変数を読むので取得できる）。`.env.local` に書けば、この指定はいらない。
 - 記録するのは、状態値、項目の有無、件数などの要点だけ。
 - **翌日に `php bin/console app:operation:prune` を実行し、生データを保存していれば削除する。** 開発用のログと、端末のバックアップに残らないことは未確認（U-11）。
 
