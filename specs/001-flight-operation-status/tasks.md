@@ -104,7 +104,7 @@ description: "当日の運航状況の表示（Phase 2）のタスク"
 - [X] T038 [P] `docs/deploy.md`：環境変数、cron（`app:operation:sync` 2分ごと、`app:operation:prune` 10分ごと、`flock -n` は2つのコマンドの両方に、時刻表と別のファイルで付ける。`-u www-data` で実行する。**Go 判定の後に登録**）、デプロイで両方の cron を止めて戻す、停止の手順（設定を消してコンテナを作り直す。停止の後も `app:operation:prune` の cron は残す）、`/health` の読み方
 - [X] T039 [P] `docs/data-source-verification.md`：§2「許諾終了時の削除」に運航情報を加える（cron、purge、tmpfs）。§8 の未決（同期間隔、鮮度、失敗時の表示、状態の対応）を spec.md への参照で更新する。§10 の「運航状況の自動公開に必要なもの」を FR-027 に合わせる。判定は No-Go のまま
 - [X] T040 [P] `README.md` に、手元で運航状況を確かめる方法と、翌日の削除を書く
-- [ ] T041 quickstart.md の自動テストと手順を通し、食い違いがあれば quickstart.md を直す（自動テストは通過。実データの手順とスマートフォンの確認は未実施）
+- [x] T041 quickstart.md の自動テストと手順を通し、食い違いがあれば quickstart.md を直す（2026-12-09 に通した。自動テスト・PHPStan・CS・lint は通過。実データは手元で `app:operation:sync` と `php -S` を実行し、`/` と到着の一覧に取得時刻・有効期限の目印・期限切れ用スクリプト・「運航状況未確認」の行が出て、`Cache-Control: no-store` であること、`/health/operation` が ok であることを確かめた。スマートフォンの確認は T031。食い違いは、環境変数でフラグを渡すと `php -S` が読まない点で、quickstart.md に注意を足した。手元の運航情報DBは確認後に消した）
 
 ### 公開の前の確認（運営者。コードのタスクではなく、PR の完了の条件にしない）
 - [ ] T042 欠航が出た日に、手元で当日中に確認し、要点を `docs/data-source-verification.md` に書く（FR-027、U-1。2026-12-01 の決定で公開後に行う）
