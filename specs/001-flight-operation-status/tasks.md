@@ -84,7 +84,7 @@ description: "当日の運航状況の表示（Phase 2）のタスク"
 **Checkpoint**: quickstart.md の手順で欠航日の確認ができる（PR 2）
 
 - [X] T030 [US2] `public/scripts/operation-expiry.js` を作り、`templates/base.html.twig` から必要な画面だけ読み込む：`data-operation-expires-in` の経過で `data-operation-value` を隠し、行の状況を「運航状況未確認」にして「情報が古くなりました。再読み込みしてください」と再読み込みのリンクを出す。`visibilitychange` と `pageshow` でも経過時間を確かめる。データの取得はしない。時刻表が表示できない画面では「本日の運航情報」の見出しと説明も隠し、期限切れの表示にする
-- [ ] T031 [US2] `tests/Functional/BoardOperationStaleTest.php` に、目印の属性と秒数、無効なときにスクリプトを読み込まないことを追加する。スマートフォンでの動き（画面を消して戻る、「戻る」操作）は quickstart.md のとおり手で確かめ、結果を PR に書く（テストは追加済み。スマートフォンでの手の確認は未実施）
+- [x] T031 [US2] `tests/Functional/BoardOperationStaleTest.php` に、目印の属性と秒数、無効なときにスクリプトを読み込まないことを追加する。スマートフォンでの動き（画面を消して戻る、「戻る」操作）は quickstart.md のとおり手で確かめ、結果を PR に書く（テストは追加済み。スマートフォンでの手の確認は 2026-12-09 に運営者が本番で行い、開いたまま放置・画面を消して戻る・「戻る」操作の3種と到着タブで、期限後に「情報が古くなりました」の枠が出て、時刻表の行が「運航状況未確認」に戻ることを確かめた。端末とブラウザの名前は記録していない）
 
 ## Phase 5: User Story 3 - 運営者が、公開を管理し、条件を守る（P2）
 
