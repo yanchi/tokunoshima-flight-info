@@ -156,6 +156,34 @@ VPS の cron から、起動中のコンテナの中で実行する：
 
 止める前に開かれた画面には、その有効期限まで（長くて約7分）、状況が残る（画面の処理が動かない端末では、再読み込みまで残る）。
 
+### 欠航が出た日の確認（`specs/001-flight-operation-status/tasks.md` T042）
+
+欠航が出たことを知る仕組みはない（仕様 FR-027）。運営者が気づいた日に、**当日中に**行う（運航情報は当日分だけで、日付が変わると消える）。
+
+1. 画面（`/` の出発・到着）で、欠航の便の表示を見る。写真かメモで、表示された文言を残す（便名は記録しない）。
+2. 本番の運航情報の状態値の件数を見る。便名・時刻・本文は出さず、状態値と、自由記述の有無の件数だけを出す：
+
+   ```php
+   <?php
+   $p = new PDO('sqlite:/var/www/html/var/operation/operation.db');
+   foreach ($p->query('SELECT direction, service_date, fetched_at, operations FROM operation_snapshot') as $r) {
+       $ops = json_decode($r['operations'], true);
+       $c = [];
+       foreach ($ops as $o) {
+           $k = ($o['status'] ?? 'NONE').' | text:'.(($o['textJa'] ?? '') !== '' ? 'y' : 'n').' summary:'.(($o['summaryJa'] ?? '') !== '' ? 'y' : 'n');
+           $c[$k] = ($c[$k] ?? 0) + 1;
+       }
+       echo $r['direction'], ' ', $r['service_date'], ' fetched ', $r['fetched_at'], ' n=', count($ops), "\n";
+       ksort($c);
+       foreach ($c as $k => $n) { echo "  $n  $k\n"; }
+   }
+   ```
+
+   上を手元の `summary.php` に保存し（リポジトリには入れない）、`ssh <VPS> 'cd /opt/tokunoshima-flight-info && docker compose -f compose.prod.yml --env-file .env.production exec -T -u www-data app php' < summary.php` で実行する（`< /dev/stdin` の取り合いを避けるため、`ssh` の標準入力にファイルを渡す）。終わったら `summary.php` を消す。読み取りだけで、DB は変えない。
+3. 見るもの：欠航の便の状態値（`Cancelled` のはず。ほかの値なら、状態の対応表にない値の扱い）、状態値と画面の表示が合っているか、理由が入る項目（自由記述・要約の有無）。全便欠航なら、応答が空になるか（U-2）。
+4. 食い違い（欠航なのに「欠航」と出ない、定刻と読める表示が出る）があれば、上の「運航情報の表示をすぐに止める」で止める（FR-025）。
+5. 要点（状態値、項目の有無、件数、画面の文言との一致）を `docs/data-source-verification.md` に書き、U-1（と分かれば U-2・U-3）を更新する。生データは保存しない。便名は書かない。日付が変わる前に確認を終える。
+
 ## 監視
 
 `.github/workflows/monitor.yml` が、1時間おきに `https://flight.isl-mentor.com/health` を呼び、200 でなければ（60秒おきに3回試して）実行を失敗にする。照合済みの期間の終わりの予告は、`.github/workflows/expiry-notice.yml` が1日1回（09:23 JST）確かめ、`expiring` なら失敗にする（予告を毎時の失敗にすると、14日間、他の異常が埋もれるため）。運航情報は `.github/workflows/operation-monitor.yml` が、`/health/operation` を日本時間 07:17〜20:17 の毎時に呼び、同じように 200 でなければ失敗にする（時刻表の失敗と通知を分けるため。時間帯は運営者決定、2026-12-01）。
