@@ -107,7 +107,7 @@ description: "当日の運航状況の表示（Phase 2）のタスク"
 - [x] T041 quickstart.md の自動テストと手順を通し、食い違いがあれば quickstart.md を直す（2026-12-09 に通した。自動テスト・PHPStan・CS・lint は通過。実データは手元で `app:operation:sync` と `php -S` を実行し、`/` と到着の一覧に取得時刻・有効期限の目印・期限切れ用スクリプト・「運航状況未確認」の行が出て、`Cache-Control: no-store` であること、`/health/operation` が ok であることを確かめた。スマートフォンの確認は T031。食い違いは、環境変数でフラグを渡すと `php -S` が読まない点で、quickstart.md に注意を足した。手元の運航情報DBは確認後に消した）
 
 ### 公開の前の確認（運営者。コードのタスクではなく、PR の完了の条件にしない）
-- [ ] T042 欠航が出た日に、手元で当日中に確認し、要点を `docs/data-source-verification.md` に書く（FR-027、U-1。2026-12-01 の決定で公開後に行う）
+- [ ] T042 欠航が出た日に、手元で当日中に確認し、要点を `docs/data-source-verification.md` に書く（FR-027、U-1。2026-12-01 の決定で公開後に行う。手順は `docs/deploy.md`「欠航が出た日の確認」。欠航を知る仕組みは足さない（2026-12-09 運営者決定）。欠航が出るまで未完了）
 - [x] T043 夕方以降・深夜0時前後・`dct:valid` の実際の更新間隔を観測し、`docs/data-source-verification.md` に書く（U-4〜U-6）
 - [x] T044 実データの 1 時点（SC-005）で画面と提供元を突き合わせ、`docs/data-source-verification.md` に書く（SC-005）
 - [x] T045 当日を過ぎた情報が残る場所（VPS のスナップショット、スワップ、ログ、端末のバックアップ）を確かめて `docs/data-source-verification.md` に書く（U-11）
