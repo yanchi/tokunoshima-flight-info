@@ -28,6 +28,22 @@ interface OperationStoreInterface
      */
     public function find(Direction $direction, ServiceDate $today): ?OperationSnapshot;
 
+    /**
+     * How many flights of each alerting status the operator was already told
+     * about for the direction on the given day (FR-028). Empty for another day.
+     *
+     * @return array<string, int> status value => number of flights
+     */
+    public function findAlertedCounts(Direction $direction, ServiceDate $day): array;
+
+    /**
+     * Keeps the larger of the given and the stored count of each status for
+     * the day, so that a count is never taken back.
+     *
+     * @param array<string, int> $counts status value => number of flights
+     */
+    public function saveAlertedCounts(Direction $direction, ServiceDate $day, array $counts): void;
+
     public function saveAttempt(OperationAttempt $attempt): void;
 
     public function findAttempt(Direction $direction): ?OperationAttempt;

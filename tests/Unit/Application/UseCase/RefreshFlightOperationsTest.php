@@ -6,6 +6,9 @@ namespace App\Tests\Unit\Application\UseCase;
 
 use App\Application\DTO\OperationAttemptResult;
 use App\Application\Operation\FreeTextPolicy;
+use App\Application\Operation\NotifyOperationAlerts;
+use App\Application\Operation\OperationAlertPolicy;
+use App\Application\Operation\OperationAlertSwitch;
 use App\Application\Operation\OperationSwitch;
 use App\Application\Port\OperationFetchFailed;
 use App\Application\UseCase\OperationRefreshReport;
@@ -13,10 +16,12 @@ use App\Application\UseCase\PruneFlightOperations;
 use App\Application\UseCase\RefreshFlightOperations;
 use App\Domain\Flight\Direction;
 use App\Domain\Flight\OperationFreshnessPolicy;
+use App\Domain\Flight\OperationStatus;
 use App\Domain\Flight\ServiceDate;
 use App\Infrastructure\Persistence\Operation\SqliteOperationStore;
 use App\Tests\Support\FictionalOperation;
 use App\Tests\Support\PassThroughOperationLock;
+use App\Tests\Support\RecordingAlertNotifier;
 use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\StubOperationProvider;
 use Doctrine\DBAL\DriverManager;
@@ -31,12 +36,14 @@ final class RefreshFlightOperationsTest extends TestCase
 {
     private SqliteOperationStore $store;
     private RecordingLogger $logger;
+    private RecordingAlertNotifier $notifier;
     private MockClock $clock;
 
     protected function setUp(): void
     {
         $this->store = new SqliteOperationStore(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]));
         $this->logger = new RecordingLogger();
+        $this->notifier = new RecordingAlertNotifier();
         $this->clock = new MockClock('2026-11-15T23:30:00+00:00');
     }
 
@@ -164,7 +171,67 @@ final class RefreshFlightOperationsTest extends TestCase
         self::assertSame('RuntimeException', $this->store->findAttempt(Direction::Departure)?->reason);
     }
 
-    private function refresh(StubOperationProvider $provider, string $enabled = '1', string $maxAge = '420'): OperationRefreshReport
+    public function testACancellationIsMailedAfterTheSnapshotIsSaved(): void
+    {
+        $report = $this->refresh(self::cancelledProvider(), alertEnabled: '1');
+
+        self::assertSame([], $report->notSaved);
+        self::assertCount(2, $this->notifier->sent);
+        self::assertNotNull($this->store->find(Direction::Departure, self::today()));
+    }
+
+    public function testNothingIsMailedUnlessTheAlertSettingIsOn(): void
+    {
+        $this->refresh(self::cancelledProvider());
+
+        self::assertSame([], $this->notifier->sent);
+    }
+
+    public function testAFailedMailDoesNotFailTheFetch(): void
+    {
+        $this->notifier->failing = true;
+
+        $report = $this->refresh(self::cancelledProvider(), alertEnabled: '1');
+
+        self::assertSame([], $report->notSaved);
+        self::assertNotNull($this->store->find(Direction::Departure, self::today()));
+        self::assertSame(OperationAttemptResult::Ok, $this->store->findAttempt(Direction::Departure)?->result);
+    }
+
+    public function testMailsAreSentOnlyAfterBothDirectionsAreStored(): void
+    {
+        $arrivalStoredAtTheFirstMail = null;
+        $this->notifier->onNotify = function () use (&$arrivalStoredAtTheFirstMail): void {
+            $arrivalStoredAtTheFirstMail ??= null !== $this->store->find(Direction::Arrival, self::today());
+        };
+
+        $this->refresh(self::cancelledProvider(), alertEnabled: '1');
+
+        // A slow mail server must not hold back the other direction's fetch.
+        self::assertTrue($arrivalStoredAtTheFirstMail);
+    }
+
+    public function testAnUnexpectedErrorOfTheAlertIsLoggedByClassAndDoesNotFailTheFetch(): void
+    {
+        $this->notifier->crashing = true;
+
+        $report = $this->refresh(self::cancelledProvider(), alertEnabled: '1');
+
+        self::assertSame([], $report->notSaved);
+        self::assertSame(OperationAttemptResult::Ok, $this->store->findAttempt(Direction::Departure)?->result);
+        self::assertTrue($this->logger->has('error', 'Operation alert failed', 'departure'));
+        self::assertStringNotContainsString('secret detail', json_encode($this->logger->records, \JSON_THROW_ON_ERROR));
+    }
+
+    private static function cancelledProvider(): StubOperationProvider
+    {
+        return new StubOperationProvider([
+            'departure' => FictionalOperation::snapshot(operations: [FictionalOperation::flight(status: OperationStatus::Cancelled)]),
+            'arrival' => FictionalOperation::snapshot(Direction::Arrival, operations: [FictionalOperation::flight(Direction::Arrival, status: OperationStatus::Cancelled)]),
+        ]);
+    }
+
+    private function refresh(StubOperationProvider $provider, string $enabled = '1', string $maxAge = '420', string $alertEnabled = ''): OperationRefreshReport
     {
         $lock = new PassThroughOperationLock();
 
@@ -178,6 +245,7 @@ final class RefreshFlightOperationsTest extends TestCase
             $this->clock,
             $this->logger,
             new FreeTextPolicy(),
+            new NotifyOperationAlerts(new OperationAlertSwitch($alertEnabled), new OperationAlertPolicy(), $this->notifier, $this->store, $lock, $this->logger),
         )->execute();
     }
 

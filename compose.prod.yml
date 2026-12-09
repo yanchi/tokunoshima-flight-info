@@ -39,6 +39,7 @@ services:
       # Off unless exactly 1; leave it empty until the Go decision for operation
       # status (docs/deploy.md).
       OPERATION_STATUS_ENABLED: ${OPERATION_STATUS_ENABLED:-}
+      OPERATION_ALERT_ENABLED: ${OPERATION_ALERT_ENABLED:-}
       OPERATION_MAX_AGE_SECONDS: ${OPERATION_MAX_AGE_SECONDS:-420}
       OPERATION_FUTURE_TOLERANCE_SECONDS: ${OPERATION_FUTURE_TOLERANCE_SECONDS:-60}
       # Fixed here: the tmpfs path below.
