@@ -144,7 +144,7 @@ final class InfoPagesTest extends WebTestCase
     }
 
     /**
-     * Every page with the footer, error pages included.
+     * Every page with the footer; error pages are checked in ErrorPagesTest.
      *
      * @return iterable<string, array{string}>
      */
@@ -153,7 +153,6 @@ final class InfoPagesTest extends WebTestCase
         yield from self::allPages();
         yield 'flights' => ['/flights'];
         yield 'contact' => ['/contact'];
-        yield 'not found' => ['/no-such-page'];
     }
 
     #[DataProvider('footerPages')]

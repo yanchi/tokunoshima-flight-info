@@ -179,6 +179,8 @@ final class ErrorPagesTest extends WebTestCase
         self::assertStringContainsString(self::OFFICIAL_SENTENCE, $crawler->filter('.error-message')->text());
         self::assertStringContainsString(self::OFFICIAL_SENTENCE, $crawler->filter('.official-notice')->text());
         self::assertStringContainsString('非公式サイトです', $crawler->filter('.site-footer')->text());
+        // The short ODPT credit is on error pages too (§2 「クレジットを出す条件」).
+        self::assertCount(1, $crawler->filter('.site-footer .data-credit a[href="/sources"]'));
         self::assertCount(0, $crawler->filter('a[href*="jal.co.jp"]'));
         $html ??= (string) $this->client->getResponse()->getContent();
         self::assertStringNotContainsString('日本航空', $html);
