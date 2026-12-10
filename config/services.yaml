@@ -22,6 +22,8 @@ parameters:
     # Off unless exactly '1'. The numbers are raw strings validated by
     # OperationFreshnessPolicy, like the timetable thresholds above.
     env(OPERATION_STATUS_ENABLED): ''
+    # '1' publishes the stored timetable without a comparison (§7 step 7).
+    env(TIMETABLE_AUTO_PUBLISH): ''
     env(OPERATION_ALERT_ENABLED): ''
     env(OPERATION_MAX_AGE_SECONDS): '420'
     env(OPERATION_FUTURE_TOLERANCE_SECONDS): '60'
@@ -134,6 +136,10 @@ services:
     App\Application\UseCase\CheckOperationHealth:
         arguments:
             $logger: '@monolog.logger.operation_sync'
+
+    App\Application\Gate\TimetablePublication:
+        arguments:
+            $autoPublish: '%env(TIMETABLE_AUTO_PUBLISH)%'
 
     App\Application\UseCase\GetDailyFlights:
         arguments:

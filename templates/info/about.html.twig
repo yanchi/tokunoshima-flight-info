@@ -10,7 +10,7 @@
     <section class="info-section" aria-labelledby="about-site">
         <h2 id="about-site">サイトの概要</h2>
         {# Update together with /sources when a data source is enabled. #}
-        <p>徳之島空港（TKN）を発着する航空便の時刻表と、当日の運航状況を確認できるサイトを目指しています。時刻表は、運営者が航空会社の公開している時刻表と照合できた期間に限り表示します。照合が済んでいない日は表示しません。{% if not operation_enabled %}運航状況（遅延・欠航など）は表示していません。{% endif %}</p>
+        <p>徳之島空港（TKN）を発着する航空便の時刻表と、当日の運航状況を確認できるサイトを目指しています。{% if timetable_automatic %}時刻表は、公共交通オープンデータセンターのデータを自動で表示します。{% else %}時刻表は、運営者が航空会社の公開している時刻表と照合できた期間に限り表示します。照合が済んでいない日は表示しません。{% endif %}{% if not operation_enabled %}運航状況（遅延・欠航など）は表示していません。{% endif %}</p>
         <p>無料・非営利で運営しています。登録やログインは不要で、広告はありません。</p>
     </section>
 

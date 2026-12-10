@@ -10,6 +10,7 @@ use App\Application\Gate\TimetableGateRequest;
 use App\Application\Gate\TimetableGateSettings;
 use App\Application\Gate\TimetableGateState;
 use App\Application\Gate\TimetableGateVersion;
+use App\Application\Gate\TimetablePublication;
 use App\Application\Gate\WithdrawalCause;
 use App\Application\Port\TimetableGateRepositoryInterface;
 use App\Application\Port\TimetableRepositoryInterface;
@@ -327,6 +328,7 @@ final class SyncTimetableIntegrationTest extends KernelTestCase
             new ComparedItemsHasher(),
             $gate ?? self::getContainer()->get('test.timetable_gate_repository'),
             $logger,
+            new TimetablePublication(''),
         );
     }
 

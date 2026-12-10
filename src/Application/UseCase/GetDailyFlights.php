@@ -13,6 +13,7 @@ use App\Application\DTO\TimetableEntry;
 use App\Application\DTO\TimetableFetchResult;
 use App\Application\Gate\ComparedPeriod;
 use App\Application\Gate\TimetableGateState;
+use App\Application\Gate\TimetablePublication;
 use App\Application\Operation\AttachTodayOperations;
 use App\Application\Port\TimetableGateRepositoryInterface;
 use App\Application\Port\TimetableRepositoryInterface;
@@ -27,7 +28,7 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Builds the departure or arrival board for one service date from the
- * stored timetable. A day is shown only when the gate publishes it, the
+ * stored timetable. A day is shown only when TimetablePublication allows it, the
  * direction's fetch is fresh enough (docs/data-source-verification.md §7
  * step 7, §8 「画面実装への申し送り」) and it is not before today (JST):
  * a past day's timetable could be read as what actually flew.
@@ -47,6 +48,7 @@ final readonly class GetDailyFlights
         private string $timetableSourceName,
         private LoggerInterface $logger,
         private AttachTodayOperations $operations,
+        private TimetablePublication $publication,
     ) {
     }
 
@@ -116,8 +118,9 @@ final readonly class GetDailyFlights
             return $this->board($date, $direction, BoardState::Suspended, $fetchedAt);
         }
 
-        // publishedPeriod() does not know about freshness; both are needed (§8).
-        $guidedDates = self::guidedDates($gate?->publishedPeriod($direction), ServiceDate::fromInstant($now));
+        // The period does not know about freshness; both are needed (§8).
+        $today = ServiceDate::fromInstant($now);
+        $guidedDates = self::guidedDates($this->publication->period($gate, $direction, $timetable, $today), $today);
         if (null === $guidedDates || !$guidedDates->contains($date)) {
             return $this->board($date, $direction, BoardState::OutsidePublishedPeriod, $fetchedAt, $guidedDates);
         }

@@ -6,6 +6,7 @@ namespace App\Application\UseCase;
 
 use App\Application\DTO\TimetableFetchResult;
 use App\Application\Gate\TimetableGateState;
+use App\Application\Gate\TimetablePublication;
 use App\Application\Health\DirectionHealth;
 use App\Application\Health\HealthStatus;
 use App\Application\Health\TimetableHealth;
@@ -35,6 +36,7 @@ final readonly class CheckTimetableHealth
         private TimetableFreshnessPolicy $freshnessPolicy,
         private ClockInterface $clock,
         private LoggerInterface $logger,
+        private TimetablePublication $publication,
     ) {
     }
 
@@ -59,7 +61,7 @@ final readonly class CheckTimetableHealth
         }
         [$gate, $fetches] = $read;
 
-        if (null === $gate) {
+        if (null === $gate && !$this->publication->isAutomatic()) {
             return new TimetableHealth(HealthStatus::NotPublished);
         }
 
@@ -74,7 +76,7 @@ final readonly class CheckTimetableHealth
         return new TimetableHealth(HealthStatus::worst($statuses), $directions);
     }
 
-    private function judge(Direction $direction, ?TimetableFetchResult $fetch, TimetableGateState $gate, \DateTimeImmutable $now): DirectionHealth
+    private function judge(Direction $direction, ?TimetableFetchResult $fetch, ?TimetableGateState $gate, \DateTimeImmutable $now): DirectionHealth
     {
         if (null === $fetch) {
             return new DirectionHealth(HealthStatus::Suspended, null);
@@ -87,8 +89,8 @@ final readonly class CheckTimetableHealth
         }
         $age = $now->getTimestamp() - $fetchedAt->getTimestamp();
         $freshness = $this->freshnessPolicy->judge($fetchedAt, $now);
-        $period = $gate->publishedPeriod($direction);
         $today = ServiceDate::fromInstant($now);
+        $period = $this->publication->period($gate, $direction, $fetch, $today);
         // A period that has ended shows nothing on the board either.
         if (!$freshness->isPublishable() || null === $period || $period->to->compareTo($today) < 0) {
             return new DirectionHealth(HealthStatus::Suspended, $age);

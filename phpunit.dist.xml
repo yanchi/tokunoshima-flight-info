@@ -21,6 +21,8 @@
         <!-- Off in tests, even if exported for a local check. -->
         <env name="OPERATION_STATUS_ENABLED" value="" force="true" />
         <server name="OPERATION_STATUS_ENABLED" value="" force="true" />
+        <env name="TIMETABLE_AUTO_PUBLISH" value="" force="true" />
+        <server name="TIMETABLE_AUTO_PUBLISH" value="" force="true" />
     </php>
 
     <testsuites>

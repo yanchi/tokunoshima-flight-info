@@ -21,7 +21,7 @@ php bin/console doctrine:migrations:migrate   # DB（SQLite）のテーブルを
 
 時刻表の公開について（`docs/data-source-verification.md` §7 手順 7・§8）：
 
-- 画面は、DB にある最新のゲートの版の照合済みの期間を、そのまま公開する。§7 手順 6 の判定が Go でない期間は、本番で `app:timetable:gate set` を実行しない
+- 画面は、DB にある最新のゲートの版の照合済みの期間を、そのまま公開する（`TIMETABLE_AUTO_PUBLISH=1` のときは、照合せずに保存した時刻表を公開する。`docs/data-source-verification.md` §7 手順 7「照合なしの自動公開」）。§7 手順 6 の判定が Go でない期間は、本番で `app:timetable:gate set` を実行しない
 - デプロイの前に、本番の `timetable_gate_version` が空か、Go の後に設定した版だけであることを確かめる
 
 ODPT のアクセストークンなどの認証情報は、開発では `.env.local` に書く（Git にコミットしない）。本番は実環境変数だけで渡す（`docs/deploy.md`）。`.env` にはコミットしてよい既定値だけを置く。

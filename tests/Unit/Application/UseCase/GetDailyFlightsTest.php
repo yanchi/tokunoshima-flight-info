@@ -10,6 +10,7 @@ use App\Application\DTO\FlightRow;
 use App\Application\DTO\GuidedDateRange;
 use App\Application\DTO\NotedFlightRow;
 use App\Application\DTO\TimetableEntry;
+use App\Application\Gate\TimetablePublication;
 use App\Application\Gate\WithdrawalCause;
 use App\Application\Operation\AttachTodayOperations;
 use App\Application\Operation\FreeTextPolicy;
@@ -514,6 +515,7 @@ final class GetDailyFlightsTest extends TestCase
                 'テスト用の運航情報の取得元',
                 new RecordingLogger(),
             ),
+            new TimetablePublication(''),
         );
     }
 
