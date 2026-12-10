@@ -19,7 +19,7 @@
                     <tr>
                         <th scope="row">{{ flight.flightNumbers|join(' ') }}</th>
                         {# An airport the source does not name is left blank. #}
-                        <td>{{ flight.origin }} → {{ flight.destination }}</td>
+                        <td><span class="airport">{{ airport_label(flight.origin) }}</span> <span class="airport">→ {{ airport_label(flight.destination) }}</span></td>
                         <td>{{ include('board/_operation_status.html.twig', {row: flight.operation}) }}</td>
                     </tr>
                     {{ include('board/_operation_text.html.twig', {row: flight.operation, columns: 3}) }}

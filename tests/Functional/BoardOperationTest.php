@@ -34,7 +34,7 @@ final class BoardOperationTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/');
 
-        self::assertSame([['ZZ1001', 'TKN → ZZZ', '09:00', '欠航']], $this->rows($crawler, 'table.flights'));
+        self::assertSame([['ZZ1001', '徳之島(TKN) → ZZZ', '09:00', '欠航']], $this->rows($crawler, 'table.flights'));
         self::assertSame(
             ['運航情報の生成時刻', '運航情報の有効期限', '運航情報の取得日時', '運航情報の取得元'],
             $crawler->filter('.operation-meta dt')->each(static fn (Crawler $c): string => $c->text()),
@@ -74,7 +74,7 @@ final class BoardOperationTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/');
 
-        self::assertSame([['ZZ1001', 'TKN → ZZZ', '09:00', '天候調査中 運航情報の予定 10:15']], $this->rows($crawler, 'table.flights'));
+        self::assertSame([['ZZ1001', '徳之島(TKN) → ZZZ', '09:00', '天候調査中 運航情報の予定 10:15']], $this->rows($crawler, 'table.flights'));
         self::assertStringNotContainsString('見込み', $crawler->filter('.board')->text());
         self::assertStringNotContainsString('遅れ', $crawler->filter('table.flights')->text());
     }
@@ -115,7 +115,7 @@ final class BoardOperationTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/');
 
-        self::assertSame([['ZZ1001', 'TKN → ZZZ', '09:00', '運航状況未確認']], $this->rows($crawler, 'table.flights'));
+        self::assertSame([['ZZ1001', '徳之島(TKN) → ZZZ', '09:00', '運航状況未確認']], $this->rows($crawler, 'table.flights'));
     }
 
     public function testLaterDaysShowOnlyTheTimetable(): void
@@ -125,7 +125,7 @@ final class BoardOperationTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/flights?date=2026-11-17');
 
-        self::assertSame([['ZZ1001', 'TKN → ZZZ', '09:00', '運航状況未確認']], $this->rows($crawler, 'table.flights'));
+        self::assertSame([['ZZ1001', '徳之島(TKN) → ZZZ', '09:00', '運航状況未確認']], $this->rows($crawler, 'table.flights'));
         self::assertSelectorNotExists('.operation-meta');
         self::assertSelectorNotExists('[data-operation-expires-in]');
         self::assertSelectorTextContains('.board-explanation', '当日の遅れや欠航は反映していません。');
@@ -160,7 +160,7 @@ final class BoardOperationTest extends WebTestCase
         $crawler = $this->client->request('GET', '/');
 
         self::assertSame(
-            ['ZZ1003', 'TKN → ZZZ', '備考参照', 'テスト用の備考', '天候調査中 運航情報の予定 09:00 見込み 09:10'],
+            ['ZZ1003', '徳之島(TKN) → ZZZ', '備考参照', 'テスト用の備考', '天候調査中 運航情報の予定 09:00 見込み 09:10'],
             $this->rows($crawler, '.noted-flights table')[0],
         );
         self::assertSelectorTextSame('.noted-flights .operation-text', 'テスト用の自由記述');
@@ -173,10 +173,10 @@ final class BoardOperationTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/');
 
-        self::assertSame([['ZZ1001', 'TKN → ZZZ', '09:00', '運航状況未確認']], $this->rows($crawler, '.board > .table-wrap table.flights'));
+        self::assertSame([['ZZ1001', '徳之島(TKN) → ZZZ', '09:00', '運航状況未確認']], $this->rows($crawler, '.board > .table-wrap table.flights'));
         self::assertSelectorTextSame('.operation-unlinked[data-operation-value] h3', '時刻表の便と結び付けていない運航情報');
         self::assertSame(
-            [['ZZ9001 ZZ9002', 'TKN →', '臨時便 運航情報の予定 09:00 見込み 09:10']],
+            [['ZZ9001 ZZ9002', '徳之島(TKN) →', '臨時便 運航情報の予定 09:00 見込み 09:10']],
             $this->rows($crawler, '.operation-unlinked table'),
         );
     }

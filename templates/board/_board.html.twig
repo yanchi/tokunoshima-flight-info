@@ -3,7 +3,6 @@
 {% set is_departure = board.direction.value == 'departure' %}
 {% set official_sentence = include('_official_status_sentence.html.twig')|trim %}
 {% set timetable_only_explanation = '本サイトは時刻表を表示しています。当日の遅れや欠航は反映していません。' %}
-{% set time_heading = is_departure ? '出発予定' : '到着予定' %}
 {% set states = enum('App\\Application\\DTO\\BoardState') %}
 {# Operation status: Disabled unless the board is today's and it is switched on. #}
 {% set operation = board.operation %}
@@ -123,7 +122,7 @@
                         <tr>
                             <th scope="col">便名</th>
                             <th scope="col">区間</th>
-                            <th scope="col">{{ time_heading }}</th>
+                            <th scope="col">{{ is_departure ? '出発' : '到着' }}<wbr>予定</th>
                             {# No 変更後（見込み） column: an empty cell would read as "no
                                change" (CLAUDE.md §6). The times of the operation data are in
                                the status cell, only when the source gives them. #}
@@ -134,7 +133,7 @@
                         {% for flight in board.flights %}
                             <tr>
                                 <th scope="row">{{ flight.flightNumber }}</th>
-                                <td>{{ flight.origin }} → {{ flight.destination }}</td>
+                                <td><span class="airport">{{ airport_label(flight.origin) }}</span> <span class="airport">→ {{ airport_label(flight.destination) }}</span></td>
                                 <td><time datetime="{{ flight.scheduledAt|date('c') }}">{{ flight.scheduledAt|date('H:i') }}</time></td>
                                 <td>
                                     {%- if flight.operation -%}
@@ -164,7 +163,7 @@
                             <tr>
                                 <th scope="col">便名</th>
                                 <th scope="col">区間</th>
-                                <th scope="col">{{ time_heading }}</th>
+                                <th scope="col">{{ is_departure ? '出発' : '到着' }}<wbr>予定</th>
                                 <th scope="col">備考</th>
                                 <th scope="col">運航状況</th>
                             </tr>
@@ -173,7 +172,7 @@
                             {% for flight in board.notedFlights %}
                                 <tr>
                                     <th scope="row">{{ flight.flightNumber }}</th>
-                                    <td>{{ flight.origin }} → {{ flight.destination }}</td>
+                                    <td><span class="airport">{{ airport_label(flight.origin) }}</span> <span class="airport">→ {{ airport_label(flight.destination) }}</span></td>
                                     <td>備考参照</td>
                                     <td class="flight-note">{{ flight.note }}</td>
                                     <td>
