@@ -20,6 +20,16 @@
         <meta property="og:image:alt" content="{{ share_title }}">
         <meta name="twitter:card" content="summary_large_image">
         <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><text y=%221.2em%22 font-size=%2296%22>✈️</text></svg>">
+        {# Also used by Search Console to verify ownership, so it stays in <head>. #}
+        {% if ga_measurement_id matches '/^G-[A-Z0-9]+$/D' %}
+            <script async src="https://www.googletagmanager.com/gtag/js?id={{ ga_measurement_id }}"></script>
+            <script>
+                window.dataLayer = window.dataLayer || [];
+                function gtag(){dataLayer.push(arguments);}
+                gtag('js', new Date());
+                gtag('config', '{{ ga_measurement_id|e('js') }}');
+            </script>
+        {% endif %}
         {% block stylesheets %}
             <link rel="stylesheet" href="/styles/app.css">
         {% endblock %}

@@ -42,6 +42,7 @@
 | `ODPT_CONSUMER_KEY` | ODPT のアクセストークン（本番は 2026-11-30 に設定） | `docs/data-source-verification.md` §7 手順 6 の判定が Go になった後に設定する。許諾が終わったら消す（§2「許諾終了時の削除」。`.env.production` から消し、`dc up -d` でコンテナを作り直す。`restart` では変わらない） |
 | `TIMETABLE_WARN_AFTER_SECONDS` / `TIMETABLE_SUSPEND_AFTER_SECONDS` | 既定（259200 / 604800） | `0 < 警告 < 停止 ≤ 604800` を満たすこと |
 | `TIMETABLE_AUTO_PUBLISH` | 本番は `1` にする（運営者決定、2026-12-10。手順は下の「時刻表の自動公開を有効にする」） | `1` のとき、時刻表を公式時刻表と照合せずに公開する。空なら照合済みの期間だけ（`docs/data-source-verification.md` §7 手順 7「照合なしの自動公開」） |
+| `GA_MEASUREMENT_ID` | Google アナリティクス 4 の測定 ID（`G-XXXXXXXXXX`） | 空なら、タグも `/about` の「アクセス解析」の説明も出ない。手順は下の「アクセス解析と Search Console を有効にする」 |
 | `OPERATION_STATUS_ENABLED` | 空（無効） | `1` のときだけ、運航情報（当日の遅れ・欠航など）を取得して表示する。**Go 判定（`docs/data-source-verification.md` §10）の前は設定しない。** 有効にするには `ODPT_CONSUMER_KEY` も要る |
 | `OPERATION_MAX_AGE_SECONDS` / `OPERATION_FUTURE_TOLERANCE_SECONDS` | 既定（420 / 60） | データ生成時刻からの表示の上限と、未来の時刻の許容（秒） |
 
@@ -245,6 +246,16 @@ VPS の cron から、起動中のコンテナの中で実行する：
 4. 実施した日時を `docs/data-source-verification.md` に書く。
 
 戻すときは、`TIMETABLE_AUTO_PUBLISH` を空にして `dc up -d --wait` し、同期を1回実行する。
+
+## アクセス解析と Search Console を有効にする
+
+アカウントの操作は運営者が行う。
+
+1. Google アナリティクスでプロパティと「ウェブ」のデータストリーム（`https://flight.isl-mentor.com`）を作り、測定 ID を控える。「拡張計測機能」はオフにする（スクロールやフォーム操作の送信を `/about` の「アクセス解析」に書いていないため。オンにするときは、先に説明を直す）。
+2. `GA_MEASUREMENT_ID` を渡す `compose.prod.yml` と、そのイメージを入れる（上の「リリース（デプロイ）の手順」の 3）。
+3. `.env.production` に `GA_MEASUREMENT_ID=G-XXXXXXXXXX` を書き、`dc up -d --wait` でコンテナを作り直す（`restart` では変わらない）。
+4. 確かめる：`/` のソースに `googletagmanager.com/gtag/js` がある。`/about` に「アクセス解析」がある。アナリティクスのリアルタイムに自分のアクセスが出る。
+5. Search Console で「URL プレフィックス」のプロパティ `https://flight.isl-mentor.com/` を追加し、所有権の確認方法で「Google アナリティクス」を選ぶ。1 と同じ Google アカウント（プロパティの編集権限があるもの）で行う。確認の状態を保つため、タグは消さない。
 
 ## 監視
 

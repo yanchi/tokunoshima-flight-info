@@ -45,6 +45,14 @@
         <p>データの出典は<a href="{{ path('info_sources') }}">データの出典</a>のページをご覧ください。</p>
     </section>
 
+    {% if ga_measurement_id matches '/^G-[A-Z0-9]+$/D' %}
+        <section class="info-section" aria-labelledby="about-analytics">
+            <h2 id="about-analytics">アクセス解析</h2>
+            <p>本サイトでは、利用状況を知り、改善に役立てるために Google アナリティクスを使っています。Cookie を使い、見たページや端末の種類などの情報が Google に送られます。お問い合わせフォームに入力した内容は送りません。</p>
+            <p>送信を止めたい場合は、ブラウザの設定で Cookie を無効にするか、Google の<a href="https://tools.google.com/dlpage/gaoptout?hl=ja">オプトアウト アドオン</a>をお使いください。詳しくは <a href="https://policies.google.com/technologies/partner-sites?hl=ja">Google の説明ページ</a>をご覧ください。</p>
+        </section>
+    {% endif %}
+
     <section class="info-section" aria-labelledby="about-contact">
         <h2 id="about-contact">お問い合わせ</h2>
         <p class="contact-link"><a href="{{ path('contact') }}">お問い合わせフォーム</a></p>
