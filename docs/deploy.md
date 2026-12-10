@@ -41,7 +41,7 @@
 | `CONTACT_RECIPIENT` / `CONTACT_FROM` / `MAILER_DSN` | 問い合わせの3設定 | どの画面にも出さない。`MAILER_DSN` は `smtp://ユーザー名:パスワード@ホスト:587`（`@` は `%40`、記号は URL エンコード。compose が読むので `$` は `$$`）。`null://` `native://` は拒まれる。`CONTACT_FROM` は `MAILER_DSN` の認証と同じアドレスにする（さくらで必要かは未確認） |
 | `ODPT_CONSUMER_KEY` | ODPT のアクセストークン（本番は 2026-11-30 に設定） | `docs/data-source-verification.md` §7 手順 6 の判定が Go になった後に設定する。許諾が終わったら消す（§2「許諾終了時の削除」。`.env.production` から消し、`dc up -d` でコンテナを作り直す。`restart` では変わらない） |
 | `TIMETABLE_WARN_AFTER_SECONDS` / `TIMETABLE_SUSPEND_AFTER_SECONDS` | 既定（259200 / 604800） | `0 < 警告 < 停止 ≤ 604800` を満たすこと |
-| `TIMETABLE_AUTO_PUBLISH` | `1`（本番。運営者決定、2026-12-10） | `1` のとき、時刻表を公式時刻表と照合せずに公開する。空なら照合済みの期間だけ（`docs/data-source-verification.md` §7 手順 7「照合なしの自動公開」） |
+| `TIMETABLE_AUTO_PUBLISH` | 本番は `1` にする（運営者決定、2026-12-10。手順は下の「時刻表の自動公開を有効にする」） | `1` のとき、時刻表を公式時刻表と照合せずに公開する。空なら照合済みの期間だけ（`docs/data-source-verification.md` §7 手順 7「照合なしの自動公開」） |
 | `OPERATION_STATUS_ENABLED` | 空（無効） | `1` のときだけ、運航情報（当日の遅れ・欠航など）を取得して表示する。**Go 判定（`docs/data-source-verification.md` §10）の前は設定しない。** 有効にするには `ODPT_CONSUMER_KEY` も要る |
 | `OPERATION_MAX_AGE_SECONDS` / `OPERATION_FUTURE_TOLERANCE_SECONDS` | 既定（420 / 60） | データ生成時刻からの表示の上限と、未来の時刻の許容（秒） |
 
@@ -235,17 +235,28 @@ VPS の cron から、起動中のコンテナの中で実行する：
 4. 食い違い（欠航なのに「欠航」と出ない、定刻と読める表示が出る）があれば、上の「運航情報の表示をすぐに止める」で止める（FR-025）。
 5. 要点（状態値、項目の有無、件数、画面の文言との一致）を `docs/data-source-verification.md` に書き、U-1（と分かれば U-2・U-3）を更新する。生データは保存しない。便名は書かない。日付が変わる前に確認を終える。
 
+## 時刻表の自動公開を有効にする
+
+`docs/data-source-verification.md` §7 手順 7「照合なしの自動公開」。
+
+1. `TIMETABLE_AUTO_PUBLISH` を渡す `compose.prod.yml` のコミットを入れる（上の「リリース（デプロイ）の手順」の 3）。
+2. `.env.production` に `TIMETABLE_AUTO_PUBLISH=1` を書き、`dc up -d --wait` でコンテナを作り直す（`restart` では変わらない）。
+3. 確かめる：照合済みの期間より後の日付の `/flights?date=` に便が出る。`/about` `/sources` が「自動で表示」になっている。`/health` が `ok`。
+4. 実施した日時を `docs/data-source-verification.md` に書く。
+
+戻すときは、`TIMETABLE_AUTO_PUBLISH` を空にして `dc up -d --wait` し、同期を1回実行する。
+
 ## 監視
 
-`.github/workflows/monitor.yml` が、1時間おきに `https://flight.isl-mentor.com/health` を呼び、200 でなければ（60秒おきに3回試して）実行を失敗にする。照合済みの期間の終わりの予告は、`.github/workflows/expiry-notice.yml` が1日1回（09:23 JST）確かめ、`expiring` なら失敗にする（予告を毎時の失敗にすると、14日間、他の異常が埋もれるため）。運航情報は `.github/workflows/operation-monitor.yml` が、`/health/operation` を日本時間 07:17〜20:17 の毎時に呼び、同じように 200 でなければ失敗にする（時刻表の失敗と通知を分けるため。時間帯は運営者決定、2026-12-01）。
+`.github/workflows/monitor.yml` が、1時間おきに `https://flight.isl-mentor.com/health` を呼び、200 でなければ（60秒おきに3回試して）実行を失敗にする。時刻表を表示できる期間の終わりの予告は、`.github/workflows/expiry-notice.yml` が1日1回（09:23 JST）確かめ、`expiring` なら失敗にする（予告を毎時の失敗にすると、14日間、他の異常が埋もれるため）。運航情報は `.github/workflows/operation-monitor.yml` が、`/health/operation` を日本時間 07:17〜20:17 の毎時に呼び、同じように 200 でなければ失敗にする（時刻表の失敗と通知を分けるため。時間帯は運営者決定、2026-12-01）。
 
 | `status` | HTTP | 意味と対応 |
 | --- | --- | --- |
-| `not_published` | 200 | 時刻表のゲートを設定していない。**この間は、同期の停止を検知しない** |
+| `not_published` | 200 | 時刻表のゲートを設定していない。**この間は、同期の停止を検知しない**。自動公開では、この状態にならない（初回の同期の前は `suspended`） |
 | `ok` | 200 | 両方向とも公開中で、最終取得が警告の閾値以内 |
-| `expiring` | 200 | （自動公開では、便がある日が途切れず続く範囲の終わり。ODPT のデータの期限を確かめる）照合済みの期間の終わりまで14日以内（運営者決定、2026-11-30）。次の期間を照合する（`docs/data-source-verification.md` §7「照合し直す流れ」） |
+| `expiring` | 200 | 公開している期間の終わりまで14日以内（運営者決定、2026-11-30）。ゲートのとき：次の期間を照合する（`docs/data-source-verification.md` §7「照合し直す流れ」）。自動公開のとき：便がある日が途切れず続くのがそこまで。ODPT のデータの期限や欠けを確かめる |
 | `stale` | 503 | 最終取得が警告の閾値を超えた。同期のログを見る |
-| `suspended` | 503 | ある方向の時刻表を出していない（ゲートから外れた、照合済みの期間が終わった、公開停止の閾値超過、未取得、閾値が無効など）。同期のログを見る |
+| `suspended` | 503 | ある方向の時刻表を出していない。同期のログを見る。共通：公開停止の閾値超過、未取得、閾値が無効、手で外した。ゲートのとき：(a) で外れた、照合済みの期間が終わった。自動公開のとき：今日以降に便があるデータがない |
 | `error` | 503 | DB を読めない |
 
 - 上の表は `/health`（時刻表だけ）のもの。運航情報は `/health/operation` が別に返す（`status` が `disabled`・`ok`・`stale` と、方向ごとの `status`・`fetchAgeSeconds`）。**それぞれの HTTP ステータスは、もう一方の状態で変わらない。**
