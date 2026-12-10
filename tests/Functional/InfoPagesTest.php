@@ -143,30 +143,40 @@ final class InfoPagesTest extends WebTestCase
         );
     }
 
-    #[DataProvider('allPages')]
-    public function testFooterShowsTheOdptCreditWithoutAProviderName(string $path): void
+    /**
+     * Every page with the footer; error pages are checked in ErrorPagesTest.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function footerPages(): iterable
+    {
+        yield from self::allPages();
+        yield 'flights' => ['/flights'];
+        yield 'contact' => ['/contact'];
+    }
+
+    #[DataProvider('footerPages')]
+    public function testFooterShowsTheShortOdptCreditAndLinksToTheFullNotice(string $path): void
     {
         $crawler = $this->client->request('GET', $path);
 
         $credit = $crawler->filter('.site-footer .data-credit');
-        // Checked on the raw HTML: the test crawler's HTML5 parser on PHP 8.4.3
-        // broke a multibyte character in this text node (browsers are not affected).
-        self::assertStringContainsString(
-            '本サイトが利用する公共交通データは、公共交通オープンデータセンターにおいて提供されるものです。公共交通事業者により提供されたデータを元にしていますが、必ずしも正確・完全なものとは限りません。本サイトの表示内容について、公共交通事業者への直接の問合せは行わないでください。',
-            (string) $this->client->getResponse()->getContent(),
-        );
-        // No data provider name in the credit (§2 「クレジット表記の決定」).
-        self::assertStringNotContainsString('日本航空', $credit->text());
-        self::assertStringNotContainsString('JAL', $credit->text());
+        self::assertSame('データ：公共交通オープンデータセンター（データの出典と免責事項）', $credit->text());
+        self::assertCount(1, $credit->filter('a[href="/sources"]'));
     }
 
-    #[DataProvider('allPages')]
-    public function testOdptCreditLinksToTheContactForm(string $path): void
+    public function testSourcesShowsTheFullOdptNoticeWithoutAProviderName(): void
     {
-        $this->client->request('GET', $path);
+        $crawler = $this->client->request('GET', '/sources');
 
-        // Raw HTML: see the note on the credit text test above.
-        self::assertStringContainsString('本サイトに関するお問い合わせは、以下のお問い合わせフォームにお願いします。', (string) $this->client->getResponse()->getContent());
-        self::assertSelectorTextSame('.data-credit-contact a[href="/contact"]', 'お問い合わせフォーム');
+        $notice = $crawler->filter('[aria-labelledby="sources-notice"]');
+        self::assertStringContainsString(
+            '本サイトが利用する公共交通データは、公共交通オープンデータセンターにおいて提供されるものです。公共交通事業者により提供されたデータを元にしていますが、必ずしも正確・完全なものとは限りません。本サイトの表示内容について、公共交通事業者への直接の問合せは行わないでください。 本サイトに関するお問い合わせは、以下のお問い合わせフォームにお願いします。',
+            $notice->text(),
+        );
+        self::assertSame('お問い合わせフォーム', $notice->filter('.data-credit-contact a[href="/contact"]')->text());
+        // No data provider name in the credit (§2 「クレジット表記の決定」).
+        self::assertStringNotContainsString('日本航空', $notice->text());
+        self::assertStringNotContainsString('JAL', $notice->text());
     }
 }

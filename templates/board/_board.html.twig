@@ -12,35 +12,10 @@
 <section class="board" aria-labelledby="board-heading"{% if operation_available %} data-operation-expires-in="{{ operation.expiresInSeconds }}"{% endif %}>
     <h2 id="board-heading">{{ is_departure ? '徳之島発（出発便）' : '徳之島着（到着便）' }}</h2>
 
-    <dl class="board-meta">
-        <dt>最終取得</dt>
-        <dd>
-            {%- if board.fetchedAt -%}
-                <time datetime="{{ board.fetchedAt|date('c') }}">{{ board.fetchedAt|date('Y年n月j日 H:i') }}</time>（日本時間）
-            {%- elseif board.state is same as(states.FetchTimeUnknown) -%}
-                取得日時を確認できません
-            {%- elseif board.state is same as(states.ReadFailed) -%}
-                確認できません
-            {%- else -%}
-                未取得
-            {%- endif -%}
-        </dd>
-        <dt>取得元</dt>
-        <dd>{{ board.sourceName ?? (board.state is same as(states.ReadFailed) ? '確認できません' : 'なし') }}</dd>
-    </dl>
-
     {% if operation_available %}
-        {# Apart from the timetable's lines: another source and another time. #}
-        <dl class="board-meta operation-meta">
-            <dt>運航情報の生成時刻</dt>
-            <dd><time datetime="{{ operation.generatedAt|date('c') }}">{{ operation.generatedAt|date('Y年n月j日 H:i') }}</time>（日本時間）</dd>
-            <dt>運航情報の有効期限</dt>
-            <dd><time datetime="{{ operation.expiresAt|date('c') }}">{{ operation.expiresAt|date('Y年n月j日 H:i') }}</time>（日本時間）</dd>
-            <dt>運航情報の取得日時</dt>
-            <dd><time datetime="{{ operation.fetchedAt|date('c') }}">{{ operation.fetchedAt|date('Y年n月j日 H:i') }}</time>（日本時間）</dd>
-            <dt>運航情報の取得元</dt>
-            <dd>{{ operation.sourceName }}</dd>
-        </dl>
+        {# The generation time (dc:date) stays above the list (ODPT guideline 2.1.1);
+           the other times are below it, in 取得の情報. #}
+        <p class="operation-as-of" data-operation-value>運航情報：<time datetime="{{ operation.generatedAt|date('c') }}">{{ operation.generatedAt|date('n月j日 H:i') }}</time> 時点</p>
         {# Shown by operation-expiry.js once the status above has expired. #}
         <div class="message message--warning operation-stale" role="alert" data-operation-stale hidden>
             <p class="message-title">情報が古くなりました。再読み込みしてください</p>
@@ -103,9 +78,9 @@
 
         {% if not board.hasNoFlights %}
             {# Only where flights are listed: elsewhere "showing the timetable" would be false. #}
-            {# Without usable status there is no generation time to point to. #}
+            {# With status, only what must not be misread; without it, that there is none. #}
             {% if operation_available %}
-                <p class="board-explanation" data-operation-fallback="{{ timetable_only_explanation }}{{ official_sentence }}">便の予定は時刻表です。運航状況は、データ生成時刻の時点の情報です。出発・到着の予定まで時間がある便は、「運航状況未確認」と表示されることがあります。この表示は、予定どおりという意味ではありません。{{ official_sentence }}</p>
+                <p class="board-explanation" data-operation-fallback="{{ timetable_only_explanation }}{{ official_sentence }}">「運航状況未確認」は、予定どおりという意味ではありません。{{ official_sentence }}</p>
             {% else %}
                 <p class="board-explanation">{{ timetable_only_explanation }}{{ official_sentence }}</p>
             {% endif %}
@@ -122,7 +97,7 @@
                         <tr>
                             <th scope="col">便名</th>
                             <th scope="col">区間</th>
-                            <th scope="col">{{ is_departure ? '出発' : '到着' }}<wbr>予定</th>
+                            <th scope="col">{{ is_departure ? '出発' : '到着' }}<wbr>予定<wbr>（時刻表）</th>
                             {# No 変更後（見込み） column: an empty cell would read as "no
                                change" (CLAUDE.md §6). The times of the operation data are in
                                the status cell, only when the source gives them. #}
@@ -137,7 +112,7 @@
                                 <td><time datetime="{{ flight.scheduledAt|date('c') }}">{{ flight.scheduledAt|date('H:i') }}</time></td>
                                 <td>
                                     {%- if flight.operation -%}
-                                        {{ include('board/_operation_status.html.twig', {row: flight.operation, fallback: flight_status_label(flight.status)}) }}
+                                        {{ include('board/_operation_status.html.twig', {row: flight.operation, fallback: flight_status_label(flight.status), timetableTime: flight.scheduledAt|date('H:i')}) }}
                                     {%- else -%}
                                         <span class="status {{ flight_status_modifier(flight.status) }}">{{ flight_status_label(flight.status) }}</span>
                                     {%- endif -%}
@@ -163,7 +138,7 @@
                             <tr>
                                 <th scope="col">便名</th>
                                 <th scope="col">区間</th>
-                                <th scope="col">{{ is_departure ? '出発' : '到着' }}<wbr>予定</th>
+                                <th scope="col">{{ is_departure ? '出発' : '到着' }}<wbr>予定<wbr>（時刻表）</th>
                                 <th scope="col">運航状況</th>
                             </tr>
                         </thead>
@@ -205,4 +180,38 @@
     {% if board.published and operation.unlinked is not empty %}
         {{ include('board/_operation_list.html.twig', {heading: '時刻表の便と結び付けていない運航情報', description: null}) }}
     {% endif %}
+
+    {# Always shown, not folded (FR-006). #}
+    <section class="board-sources" aria-labelledby="board-sources-heading">
+        <h3 id="board-sources-heading">取得の情報</h3>
+        <dl class="board-meta">
+            <dt>最終取得</dt>
+            <dd>
+                {%- if board.fetchedAt -%}
+                    <time datetime="{{ board.fetchedAt|date('c') }}">{{ board.fetchedAt|date('Y年n月j日 H:i') }}</time>（日本時間）
+                {%- elseif board.state is same as(states.FetchTimeUnknown) -%}
+                    取得日時を確認できません
+                {%- elseif board.state is same as(states.ReadFailed) -%}
+                    確認できません
+                {%- else -%}
+                    未取得
+                {%- endif -%}
+            </dd>
+            <dt>取得元</dt>
+            <dd>{{ board.sourceName ?? (board.state is same as(states.ReadFailed) ? '確認できません' : 'なし') }}</dd>
+        </dl>
+        {% if operation_available %}
+            {# Apart from the timetable's lines: another source and another time. #}
+            <dl class="board-meta operation-meta">
+                <dt>運航情報の生成時刻</dt>
+                <dd><time datetime="{{ operation.generatedAt|date('c') }}">{{ operation.generatedAt|date('Y年n月j日 H:i') }}</time>（日本時間）</dd>
+                <dt>運航情報の有効期限</dt>
+                <dd><time datetime="{{ operation.expiresAt|date('c') }}">{{ operation.expiresAt|date('Y年n月j日 H:i') }}</time>（日本時間）</dd>
+                <dt>運航情報の取得日時</dt>
+                <dd><time datetime="{{ operation.fetchedAt|date('c') }}">{{ operation.fetchedAt|date('Y年n月j日 H:i') }}</time>（日本時間）</dd>
+                <dt>運航情報の取得元</dt>
+                <dd>{{ operation.sourceName }}</dd>
+            </dl>
+        {% endif %}
+    </section>
 </section>

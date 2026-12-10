@@ -45,7 +45,12 @@ final class BoardOperationTest extends WebTestCase
         );
         // The timetable's own lines are separate.
         self::assertCount(2, $crawler->filter('.board-meta:not(.operation-meta) dd'));
-        self::assertSelectorTextSame('.board-explanation', '便の予定は時刻表です。運航状況は、データ生成時刻の時点の情報です。出発・到着の予定まで時間がある便は、「運航状況未確認」と表示されることがあります。この表示は、予定どおりという意味ではありません。'.self::OFFICIAL_SENTENCE);
+        self::assertSelectorTextSame('.board-explanation', '「運航状況未確認」は、予定どおりという意味ではありません。'.self::OFFICIAL_SENTENCE);
+        // dc:date above the list, the rest below it.
+        self::assertSelectorTextSame('.operation-as-of[data-operation-value]', '運航情報：11月16日 08:29 時点');
+        self::assertSelectorExists('.board > .board-sources:last-child');
+        // Hidden on expiry, not reworded.
+        self::assertSelectorNotExists('.operation-as-of[data-operation-fallback]');
         self::assertSelectorExists('.board[data-operation-expires-in="360"]');
         self::assertSelectorExists('table.flights .status[data-operation-value]');
         self::assertSelectorNotExists('.operation-unlinked');
@@ -61,9 +66,10 @@ final class BoardOperationTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/');
 
-        self::assertSame('出発前 運航情報の予定 09:00 見込み 09:00', $crawler->filter('table.flights tbody td')->last()->text());
+        // The same time as the row's own column is not repeated.
+        self::assertSame('出発前 見込み 09:00', $crawler->filter('table.flights tbody td')->last()->text());
         // The explanation's denial is the one place the words may appear.
-        $board = str_replace('この表示は、予定どおりという意味ではありません。', '', $crawler->filter('.board')->text());
+        $board = str_replace('「運航状況未確認」は、予定どおりという意味ではありません。', '', $crawler->filter('.board')->text());
         self::assertStringNotContainsString('定刻', $board);
         self::assertStringNotContainsString('予定どおり', $board);
     }
@@ -79,6 +85,21 @@ final class BoardOperationTest extends WebTestCase
         self::assertSame([['ZZ1001', '徳之島(TKN) → ZZZ', '09:00', '天候調査中 運航情報の予定 10:15']], $this->rows($crawler, 'table.flights'));
         self::assertStringNotContainsString('見込み', $crawler->filter('.board')->text());
         self::assertStringNotContainsString('遅れ', $crawler->filter('table.flights')->text());
+    }
+
+    public function testArrivalsDoNotRepeatTheTimetablesTimeEither(): void
+    {
+        $this->publishTimetable([FictionalTimetable::arrival('ZZ1001', Weekday::Monday, '09:40')], Direction::Arrival);
+        $this->storeOperations(
+            [FictionalOperation::flight(Direction::Arrival, status: OperationStatus::EstimatedArrival, freeText: null, scheduledTime: '09:40', estimatedTime: '09:50')],
+            Direction::Arrival,
+        );
+
+        $crawler = $this->client->request('GET', '/?direction=arrival');
+
+        // The arrival column's own time, with a different estimate kept.
+        self::assertSame(['ZZ1001', 'ZZZ → 徳之島(TKN)', '09:40', '到着前 見込み 09:50'], $this->rows($crawler, 'table.flights')[0]);
+        self::assertSelectorExists('.board > .board-sources:last-child');
     }
 
     public function testFreeTextIsShownBelowTheRowAndEscaped(): void
