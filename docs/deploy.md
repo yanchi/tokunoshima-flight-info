@@ -100,7 +100,32 @@
 4. `dc ps` で healthy を確認し、`dc logs --tail=50 app` にエラーがないことを見る。`deploy/nginx/error-5xx.html` が変わったコミットのときは、`install -m 644` で `static/` に置き直す（静的なファイルなので nginx の reload は要らない）。vhost が変わったときは、`sudo nginx -t && sudo systemctl reload nginx`。
 5. cron を戻す（許諾が終わった後は戻さない。`docs/data-source-verification.md` §2 手順 8 のとおり、cron に `app:timetable:sync` がないこと、キーがないことを確かめる）。
 
-失敗したとき（`bin/release` が止まる、起動しない。nginx や php-fpm が起動に失敗し続けた場合も、コンテナが終了して再起動される）：旧コンテナは、すでに置き換わっている。利用者には、ホスト nginx の静的な日本語の画面（502・503・504。下記「502・503・504 の画面」）が見える。このサイトは止まっていて、「更新停止／要公式確認」の画面ではない（非公式の旨、公式運航情報の案内、ODPT のクレジットは出る）。直すか、`APP_IMAGE` を前の SHA に戻して `dc up -d` する。migrate が途中で止まっていたら、旧イメージに戻す前に、手順 1 のバックアップを戻す。`dc down`（`-v` は付けない）で止め、バックアップをボリュームに書き戻す：`docker run --rm -v tokunoshima-flight-info_tkn-data:/data -v "$PWD/backups:/b:ro" alpine sh -c 'cp /b/<ファイル名> /data/tkn.db && chown 82:82 /data/tkn.db && rm -f /data/tkn.db-wal /data/tkn.db-shm /data/tkn.db-journal'`（ボリューム名は `docker volume ls` で確かめる。www-data の uid/gid 82 は Alpine のもの。**この手順は本番で試していない**）。purge より前のバックアップを戻すと、ODPT のデータが DB に戻る（許諾が終わった後は戻さない）。旧イメージに戻したとき、DB に新しいコードにないマイグレーションが残っていても、`migrate` は警告を出すだけで 0 で終わるので、気づけない。戻すときは、DB も同じ時点に戻す。
+失敗したとき（`bin/release` が止まる、起動しない。nginx や php-fpm が起動に失敗し続けた場合も、コンテナが終了して再起動される）：旧コンテナは、すでに置き換わっている。利用者には、ホスト nginx の静的な日本語の画面（502・503・504。下記「502・503・504 の画面」）が見える。このサイトは止まっていて、「更新停止／要公式確認」の画面ではない（非公式の旨、公式運航情報の案内、ODPT のクレジットは出る）。
+
+直すか、`APP_IMAGE` を前の SHA に戻して `dc up -d --wait` する。**migrate が途中で止まっていたら**、旧イメージで起動する前に、下の手順で手順 1 のバックアップを戻す。cron は、この手順が終わるまで止めたままにする。
+
+### バックアップから DB を戻す
+
+`/opt/tokunoshima-flight-info` で行う（`dc` は手順 1 で定義した関数）。
+
+1. コンテナを止める：`dc down`（`-v` は付けない）。
+2. ボリューム名を確かめる：`docker volume ls`（通常は `tokunoshima-flight-info_tkn-data`）。
+3. バックアップをボリュームに書き戻す（`<ファイル名>` は `backups/` の中の、戻したいもの）：
+
+   ```bash
+   docker run --rm -v tokunoshima-flight-info_tkn-data:/data -v "$PWD/backups:/b:ro" alpine sh -c 'cp /b/<ファイル名> /data/tkn.db && chown 82:82 /data/tkn.db && rm -f /data/tkn.db-wal /data/tkn.db-shm /data/tkn.db-journal'
+   ```
+
+   `82:82` は Alpine の www-data の uid/gid。
+4. 旧イメージに戻すときは、`.env.production` の `APP_IMAGE` を前の SHA に書き換える。
+5. 起動して確かめる：`dc up -d --wait`、`dc ps` で healthy、`dc logs --tail=50 app` にエラーがないこと。
+6. cron を戻す（上の手順 5 と同じ条件）。
+
+注意：
+
+- purge より前のバックアップを戻すと、ODPT のデータが DB に戻る（許諾が終わった後は戻さない）。
+- 旧イメージに戻したとき、DB に新しいコードにないマイグレーションが残っていても、`migrate` は警告を出すだけで 0 で終わり、コンテナは healthy になる。戻すときは、DB も同じ時点に戻す。
+- 確認の範囲（2026-12-10）：手元の Docker（arm64 の Mac、本番用の Dockerfile と `compose.prod.yml`）で、手順 1 のバックアップと上の 1〜3・5 を試し、DB の dump がバックアップ前と一致した。migrate の途中停止は、手でデータとマイグレーションの記録を変えて再現した（失敗するマイグレーションは流していない）。入れたのは架空の目印データ。**VPS では試していない。** 4（前の SHA のイメージへの差し替え）と 6 も試していない。
 
 **`docker compose down -v` は実行しない。** ボリューム（DB）が消える。
 
