@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Presentation\Twig;
 
+use App\Domain\Flight\AirportCode;
 use App\Domain\Flight\Direction;
 use App\Domain\Flight\FlightStatus;
 use App\Domain\Flight\OperationStatus;
@@ -11,18 +12,45 @@ use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
 /**
- * Labels of the board's status column.
+ * Labels of the board's route and status columns.
  */
 final class FlightBoardExtension extends AbstractExtension
 {
+    /**
+     * Airports of the routes to and from Tokunoshima, and where such a flight
+     * may be diverted to nearby. Any other code is shown as it is.
+     */
+    private const AIRPORT_NAMES = [
+        'TKN' => '徳之島',
+        'KOJ' => '鹿児島',
+        'ASJ' => '奄美大島',
+        'OKE' => '沖永良部',
+        'ITM' => '大阪伊丹',
+        'KKX' => '喜界',
+        'RNJ' => '与論',
+        'OKA' => '那覇',
+        'FUK' => '福岡',
+    ];
+
     public function getFunctions(): array
     {
         return [
+            new TwigFunction('airport_label', $this->airportLabel(...)),
             new TwigFunction('flight_status_label', $this->statusLabel(...)),
             new TwigFunction('flight_status_modifier', $this->statusModifier(...)),
             new TwigFunction('operation_status_label', $this->operationLabel(...)),
             new TwigFunction('operation_status_modifier', $this->operationModifier(...)),
         ];
+    }
+
+    public function airportLabel(?AirportCode $airport): string
+    {
+        if (null === $airport) {
+            return '';
+        }
+        $name = self::AIRPORT_NAMES[$airport->value] ?? null;
+
+        return null === $name ? $airport->value : \sprintf('%s(%s)', $name, $airport->value);
     }
 
     public function statusLabel(FlightStatus $status): string

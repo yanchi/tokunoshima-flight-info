@@ -58,7 +58,7 @@ final class FlightsPageTest extends WebTestCase
         self::assertSelectorTextSame('h1', '日付別の発着便');
         self::assertSelectorTextSame('.board-date', '2026年11月17日（火）');
         self::assertSelectorTextSame('.tabs [aria-current="page"]', '出発');
-        self::assertSame([['ZZ1003', 'TKN → ZZZ', '10:00', '運航状況未確認']], $this->rows($crawler));
+        self::assertSame([['ZZ1003', '徳之島(TKN) → ZZZ', '10:00', '運航状況未確認']], $this->rows($crawler));
         self::assertSelectorExists('table.flights time[datetime="2026-11-17T10:00:00+09:00"]');
         self::assertPageTitleSame('11月17日の出発便 | 徳之島空港 発着案内（非公式）');
     }
@@ -70,7 +70,7 @@ final class FlightsPageTest extends WebTestCase
         $crawler = $this->client->request('GET', '/flights?date=2026-11-17&direction=arrival');
 
         self::assertSelectorTextSame('.tabs [aria-current="page"]', '到着');
-        self::assertSame([['ZZ1004', 'ZZZ → TKN', '12:10', '運航状況未確認']], $this->rows($crawler));
+        self::assertSame([['ZZ1004', 'ZZZ → 徳之島(TKN)', '12:10', '運航状況未確認']], $this->rows($crawler));
     }
 
     public function testTabsKeepTheDate(): void
@@ -93,7 +93,7 @@ final class FlightsPageTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextSame('.board-date', '2026年11月16日（月）');
-        self::assertSame([['ZZ1001', 'TKN → ZZZ', '09:00', '運航状況未確認']], $this->rows($crawler));
+        self::assertSame([['ZZ1001', '徳之島(TKN) → ZZZ', '09:00', '運航状況未確認']], $this->rows($crawler));
     }
 
     /**
@@ -228,7 +228,7 @@ final class FlightsPageTest extends WebTestCase
         $crawler = $this->client->submit($form);
 
         self::assertSame('/flights?date=2026-11-17', $this->client->getRequest()->getRequestUri());
-        self::assertSame([['ZZ1003', 'TKN → ZZZ', '10:00', '運航状況未確認']], $this->rows($crawler));
+        self::assertSame([['ZZ1003', '徳之島(TKN) → ZZZ', '10:00', '運航状況未確認']], $this->rows($crawler));
     }
 
     public function testTodayOffersTheNextDayOnly(): void
@@ -272,8 +272,8 @@ final class FlightsPageTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/flights?date=2026-11-17');
 
-        self::assertSame([['ZZ1003', 'TKN → ZZZ', '10:00', '運航状況未確認']], $this->rows($crawler, '.board > .table-wrap table.flights'));
-        self::assertSame([['ZZ1005', 'TKN → ZZZ', '備考参照', '11/24のみ・テスト用の備考', '運航状況未確認']], $this->rows($crawler, '.noted-flights table'));
+        self::assertSame([['ZZ1003', '徳之島(TKN) → ZZZ', '10:00', '運航状況未確認']], $this->rows($crawler, '.board > .table-wrap table.flights'));
+        self::assertSame([['ZZ1005', '徳之島(TKN) → ZZZ', '備考参照', '11/24のみ・テスト用の備考', '運航状況未確認']], $this->rows($crawler, '.noted-flights table'));
     }
 
     public function testEachDirectionGuidesItsOwnDates(): void

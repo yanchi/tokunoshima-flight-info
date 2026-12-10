@@ -365,3 +365,35 @@ h2 {
     height: 1px;
     overflow: hidden;
 }
+
+/* A route may wrap at the arrow, never inside an airport name. */
+.airport {
+    display: inline-block;
+    white-space: nowrap;
+}
+
+/* Narrow screens: the route takes two lines so that the status stays visible. */
+@media (max-width: 30rem) {
+    .flights {
+        font-size: 0.8125rem;
+    }
+
+    .flights th,
+    .flights td {
+        padding: 0.5rem 0.25rem;
+    }
+
+    .flights thead th {
+        white-space: normal;
+        word-break: keep-all;
+    }
+
+    .airport {
+        display: block;
+    }
+
+    .flights .operation-time {
+        white-space: normal;
+        word-break: keep-all;
+    }
+}

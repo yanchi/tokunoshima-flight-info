@@ -167,8 +167,8 @@ final class BoardTodayTest extends WebTestCase
 
         self::assertSelectorNotExists('[role="status"]');
         self::assertSame([
-            ['ZZ1001', 'TKN → ZZZ', '09:05', '運航状況未確認'],
-            ['ZZ1005', 'TKN → ZZZ', '15:00', '運航状況未確認'],
+            ['ZZ1001', '徳之島(TKN) → ZZZ', '09:05', '運航状況未確認'],
+            ['ZZ1005', '徳之島(TKN) → ZZZ', '15:00', '運航状況未確認'],
         ], $this->rows($crawler, 'table.flights'));
         self::assertSelectorNotExists('.noted-flights');
         self::assertSelectorExists('table.flights time[datetime="2026-11-16T09:05:00+09:00"]');
@@ -182,7 +182,7 @@ final class BoardTodayTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/?direction=arrival');
 
-        self::assertSame([['ZZ1002', 'ZZZ → TKN', '11:10', '運航状況未確認']], $this->rows($crawler, 'table.flights'));
+        self::assertSame([['ZZ1002', 'ZZZ → 徳之島(TKN)', '11:10', '運航状況未確認']], $this->rows($crawler, 'table.flights'));
         self::assertSelectorTextSame('table.flights thead th:nth-child(3)', '到着予定');
     }
 
@@ -197,10 +197,10 @@ final class BoardTodayTest extends WebTestCase
         $crawler = $this->client->request('GET', '/');
 
         $main = $crawler->filter('.board > .table-wrap table.flights');
-        self::assertSame([['ZZ1001', 'TKN → ZZZ', '09:00', '運航状況未確認']], $this->rows($main));
+        self::assertSame([['ZZ1001', '徳之島(TKN) → ZZZ', '09:00', '運航状況未確認']], $this->rows($main));
         self::assertSelectorTextSame('#noted-heading', '備考のある便');
         self::assertSame(
-            [['ZZ1003', 'TKN → ZZZ', '備考参照', '11/16-23・テスト用の<備考>', '運航状況未確認']],
+            [['ZZ1003', '徳之島(TKN) → ZZZ', '備考参照', '11/16-23・テスト用の<備考>', '運航状況未確認']],
             $this->rows($crawler, '.noted-flights table'),
         );
         // The timetable time of a noted flight is not on the page.
