@@ -432,6 +432,16 @@ final class SyncTimetableTest extends TestCase
         self::assertTrue($report->isSuccessful());
         self::assertSame([], $this->gate->withdrawals);
         self::assertTrue($this->logger->has('notice', 'published without a comparison', 'departure'));
+        self::assertFalse($this->logger->has('notice', 'compare with the official timetable'));
+        self::assertFalse($this->logger->has('warning', 'stays unpublished'));
+
+        $version = $this->gate->findCurrentState()?->version->id;
+        self::assertNotNull($version);
+        $this->gate->withdraw($version, Direction::Departure, WithdrawalCause::Manual, $this->clock->now());
+        $this->respondBoth('2026-11-12T02:59:59Z');
+        new SyncTimetable($this->provider, $this->repository, new StubTimetableLock(), $this->clock, self::policy(), new ComparedItemsHasher(), $this->gate, $this->logger, new TimetablePublication('1'))->execute();
+
+        self::assertTrue($this->logger->has('warning', 'stays unpublished', 'departure'));
     }
 
     public function testChangedNoteInsideTheComparedPeriodWithdraws(): void
