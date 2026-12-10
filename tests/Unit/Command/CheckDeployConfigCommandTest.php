@@ -70,6 +70,14 @@ final class CheckDeployConfigCommandTest extends TestCase
         self::assertSame('', $tester->getDisplay());
     }
 
+    public function testWritesTheErrorToTheOnlyOutputWithoutASeparateErrorStream(): void
+    {
+        $tester = new CommandTester(self::command('prod', ''));
+
+        self::assertSame(Command::FAILURE, $tester->execute([]));
+        self::assertStringContainsString('APP_SECRET', $tester->getDisplay());
+    }
+
     public function testDoesNotPrintValues(): void
     {
         $tester = new CommandTester(self::build('prod', 'do-not-print-this', '', '', 'smtp://user:do-not-print-this@mail.invalid:587'));
