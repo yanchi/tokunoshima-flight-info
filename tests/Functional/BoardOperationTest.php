@@ -45,7 +45,7 @@ final class BoardOperationTest extends WebTestCase
         );
         // The timetable's own lines are separate.
         self::assertCount(2, $crawler->filter('.board-meta:not(.operation-meta) dd'));
-        self::assertSelectorTextSame('.board-explanation', '便の予定は時刻表です。運航状況は、データ生成時刻の時点の情報です。'.self::OFFICIAL_SENTENCE);
+        self::assertSelectorTextSame('.board-explanation', '便の予定は時刻表です。運航状況は、データ生成時刻の時点の情報です。出発・到着の予定まで時間がある便は、「運航状況未確認」と表示されることがあります。この表示は、予定どおりという意味ではありません。'.self::OFFICIAL_SENTENCE);
         self::assertSelectorExists('.board[data-operation-expires-in="360"]');
         self::assertSelectorExists('table.flights .status[data-operation-value]');
         self::assertSelectorNotExists('.operation-unlinked');
@@ -62,7 +62,8 @@ final class BoardOperationTest extends WebTestCase
         $crawler = $this->client->request('GET', '/');
 
         self::assertSame('出発前 運航情報の予定 09:00 見込み 09:00', $crawler->filter('table.flights tbody td')->last()->text());
-        $board = $crawler->filter('.board')->text();
+        // The explanation's denial is the one place the words may appear.
+        $board = str_replace('この表示は、予定どおりという意味ではありません。', '', $crawler->filter('.board')->text());
         self::assertStringNotContainsString('定刻', $board);
         self::assertStringNotContainsString('予定どおり', $board);
     }
