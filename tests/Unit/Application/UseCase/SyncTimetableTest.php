@@ -9,6 +9,7 @@ use App\Application\DTO\TimetableFetchResult;
 use App\Application\Gate\ComparedItemsHasher;
 use App\Application\Gate\ComparedPeriod;
 use App\Application\Gate\TimetableGateSettings;
+use App\Application\Gate\TimetablePublication;
 use App\Application\Gate\WithdrawalCause;
 use App\Application\Port\TimetableFetchFailed;
 use App\Application\Port\TimetableProviderInterface;
@@ -248,7 +249,7 @@ final class SyncTimetableTest extends TestCase
             }
         };
 
-        $report = new SyncTimetable($provider, $this->repository, new StubTimetableLock(), $this->clock, self::policy(), new ComparedItemsHasher(), $this->gate, $this->logger)->execute();
+        $report = new SyncTimetable($provider, $this->repository, new StubTimetableLock(), $this->clock, self::policy(), new ComparedItemsHasher(), $this->gate, $this->logger, new TimetablePublication(''))->execute();
 
         self::assertSame([Direction::Departure], $report->notSaved);
         self::assertSame(\TypeError::class, $this->recordFor('Timetable fetch failed')['context']['exception']);
@@ -389,7 +390,7 @@ final class SyncTimetableTest extends TestCase
         };
         $this->repository->watchLock($lock);
 
-        new SyncTimetable($provider, $this->repository, $lock, $this->clock, self::policy(), new ComparedItemsHasher(), $this->gate, $this->logger)->execute();
+        new SyncTimetable($provider, $this->repository, $lock, $this->clock, self::policy(), new ComparedItemsHasher(), $this->gate, $this->logger, new TimetablePublication(''))->execute();
 
         self::assertSame([false, false], $provider->lockedDuringFetch);
         self::assertSame([true, true], $this->repository->lockedDuringSave);
@@ -417,6 +418,20 @@ final class SyncTimetableTest extends TestCase
         // (a) takes precedence over (b).
         self::assertFalse($this->logger->has('notice', 'outside the compared period'));
         self::assertFalse($this->logger->has('warning', 'withdrawn', 'arrival'));
+    }
+
+    public function testPublishingWithoutAComparisonDoesNotWithdraw(): void
+    {
+        $this->storeBoth('2026-11-12T02:00:00Z');
+        $this->setGate();
+        $this->respondBoth('2026-11-12T02:59:58Z');
+        $this->provider->respond(Direction::Departure, self::fetched(Direction::Departure, '2026-11-12T02:59:58Z', entries: [self::entry('ZZ1001', '09:05')]));
+
+        $report = new SyncTimetable($this->provider, $this->repository, new StubTimetableLock(), $this->clock, self::policy(), new ComparedItemsHasher(), $this->gate, $this->logger, new TimetablePublication('1'))->execute();
+
+        self::assertTrue($report->isSuccessful());
+        self::assertSame([], $this->gate->withdrawals);
+        self::assertTrue($this->logger->has('notice', 'published without a comparison', 'departure'));
     }
 
     public function testChangedNoteInsideTheComparedPeriodWithdraws(): void
@@ -716,6 +731,7 @@ final class SyncTimetableTest extends TestCase
             new ComparedItemsHasher(),
             $this->gate,
             $this->logger,
+            new TimetablePublication(''),
         );
     }
 

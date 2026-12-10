@@ -10,6 +10,7 @@ use App\Application\DTO\FlightOperation;
 use App\Application\DTO\OperationBoardState;
 use App\Application\DTO\TimetableEntry;
 use App\Application\DTO\UnlinkedOperationRow;
+use App\Application\Gate\TimetablePublication;
 use App\Application\Operation\AttachTodayOperations;
 use App\Application\Operation\FreeTextPolicy;
 use App\Application\Operation\JudgeOperationSnapshot;
@@ -358,6 +359,7 @@ final class GetDailyFlightsOperationTest extends TestCase
                 'テスト用の運航情報の取得元',
                 $this->logger,
             ),
+            new TimetablePublication(''),
         );
     }
 }

@@ -8,6 +8,7 @@ use App\Application\DTO\TimetableFetchResult;
 use App\Application\Gate\ComparedItemsHasher;
 use App\Application\Gate\ComparedPeriod;
 use App\Application\Gate\TimetableGateState;
+use App\Application\Gate\TimetablePublication;
 use App\Application\Gate\WithdrawalCause;
 use App\Application\Port\TimetableFetchFailed;
 use App\Application\Port\TimetableGateRepositoryInterface;
@@ -51,6 +52,7 @@ final readonly class SyncTimetable
         private ComparedItemsHasher $hasher,
         private TimetableGateRepositoryInterface $gate,
         private LoggerInterface $logger,
+        private TimetablePublication $publication,
     ) {
     }
 
@@ -183,6 +185,12 @@ final readonly class SyncTimetable
      */
     private function applyGate(TimetableFetchResult $fetched): ?array
     {
+        // Published without a comparison: (a) does not apply, and a direction
+        // withdrawn by hand stays out because the board reads the withdrawal.
+        if ($this->publication->isAutomatic()) {
+            return null;
+        }
+
         $state = $this->gate->findCurrentState();
         if (null === $state) {
             return null;
@@ -265,7 +273,9 @@ final readonly class SyncTimetable
             return;
         }
 
-        if (null === $gate) {
+        if ($this->publication->isAutomatic()) {
+            $this->logger->notice('Timetable content changed since the previous fetch (published without a comparison).', $context);
+        } elseif (null === $gate) {
             // Without gate settings, (a) and (b) cannot be told apart.
             $this->logger->notice('Timetable content changed since the previous fetch (no compared period is set).', $context);
         } elseif ('unchanged' === $gate['result']) {

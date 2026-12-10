@@ -36,6 +36,8 @@ services:
       ODPT_CONSUMER_KEY: ${ODPT_CONSUMER_KEY:-}
       TIMETABLE_WARN_AFTER_SECONDS: ${TIMETABLE_WARN_AFTER_SECONDS:-259200}
       TIMETABLE_SUSPEND_AFTER_SECONDS: ${TIMETABLE_SUSPEND_AFTER_SECONDS:-604800}
+      # 1 publishes the timetable without a comparison; empty keeps the gate.
+      TIMETABLE_AUTO_PUBLISH: ${TIMETABLE_AUTO_PUBLISH:-}
       # Off unless exactly 1; leave it empty until the Go decision for operation
       # status (docs/deploy.md).
       OPERATION_STATUS_ENABLED: ${OPERATION_STATUS_ENABLED:-}

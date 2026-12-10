@@ -1,6 +1,6 @@
 name: Timetable expiry notice
 
-# 照合済みの期間の終わりが14日以内になったら、1日1回この実行を失敗させて知らせる
+# 時刻表を表示できる期間の終わりが14日以内になったら、1日1回この実行を失敗させて知らせる
 # （docs/deploy.md「監視」）。死活の監視（monitor.yml）とは分け、毎時の失敗で
 # 他の異常が埋もれないようにする。
 on:
@@ -13,18 +13,18 @@ permissions: {}
 
 jobs:
   expiry:
-    name: Compared period
+    name: Published period
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
     steps:
       # /health が失敗している場合は monitor.yml が知らせるので、ここでは本文だけを見る
-      - name: Check the compared period
+      - name: Check the published period
         run: |
           curl -sS --max-time 20 --retry 2 --retry-delay 30 -o body.json https://flight.isl-mentor.com/health
           cat body.json
           echo
           if grep -q '"status":"expiring"' body.json; then
-            echo '::error::照合済みの期間の終わりが近づいています。次の期間を照合してください。'
+            echo '::error::時刻表を表示できる期間の終わりが近づいています。照合している場合は次の期間を、自動公開の場合は ODPT のデータの期限を確認してください。'
             exit 1
           fi

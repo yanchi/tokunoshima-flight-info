@@ -41,6 +41,7 @@
 | `CONTACT_RECIPIENT` / `CONTACT_FROM` / `MAILER_DSN` | 問い合わせの3設定 | どの画面にも出さない。`MAILER_DSN` は `smtp://ユーザー名:パスワード@ホスト:587`（`@` は `%40`、記号は URL エンコード。compose が読むので `$` は `$$`）。`null://` `native://` は拒まれる。`CONTACT_FROM` は `MAILER_DSN` の認証と同じアドレスにする（さくらで必要かは未確認） |
 | `ODPT_CONSUMER_KEY` | ODPT のアクセストークン（本番は 2026-11-30 に設定） | `docs/data-source-verification.md` §7 手順 6 の判定が Go になった後に設定する。許諾が終わったら消す（§2「許諾終了時の削除」。`.env.production` から消し、`dc up -d` でコンテナを作り直す。`restart` では変わらない） |
 | `TIMETABLE_WARN_AFTER_SECONDS` / `TIMETABLE_SUSPEND_AFTER_SECONDS` | 既定（259200 / 604800） | `0 < 警告 < 停止 ≤ 604800` を満たすこと |
+| `TIMETABLE_AUTO_PUBLISH` | `1`（本番。運営者決定、2026-12-10） | `1` のとき、時刻表を公式時刻表と照合せずに公開する。空なら照合済みの期間だけ（`docs/data-source-verification.md` §7 手順 7「照合なしの自動公開」） |
 | `OPERATION_STATUS_ENABLED` | 空（無効） | `1` のときだけ、運航情報（当日の遅れ・欠航など）を取得して表示する。**Go 判定（`docs/data-source-verification.md` §10）の前は設定しない。** 有効にするには `ODPT_CONSUMER_KEY` も要る |
 | `OPERATION_MAX_AGE_SECONDS` / `OPERATION_FUTURE_TOLERANCE_SECONDS` | 既定（420 / 60） | データ生成時刻からの表示の上限と、未来の時刻の許容（秒） |
 
@@ -242,7 +243,7 @@ VPS の cron から、起動中のコンテナの中で実行する：
 | --- | --- | --- |
 | `not_published` | 200 | 時刻表のゲートを設定していない。**この間は、同期の停止を検知しない** |
 | `ok` | 200 | 両方向とも公開中で、最終取得が警告の閾値以内 |
-| `expiring` | 200 | 照合済みの期間の終わりまで14日以内（運営者決定、2026-11-30）。次の期間を照合する（`docs/data-source-verification.md` §7「照合し直す流れ」） |
+| `expiring` | 200 | （自動公開では、便がある日が途切れず続く範囲の終わり。ODPT のデータの期限を確かめる）照合済みの期間の終わりまで14日以内（運営者決定、2026-11-30）。次の期間を照合する（`docs/data-source-verification.md` §7「照合し直す流れ」） |
 | `stale` | 503 | 最終取得が警告の閾値を超えた。同期のログを見る |
 | `suspended` | 503 | ある方向の時刻表を出していない（ゲートから外れた、照合済みの期間が終わった、公開停止の閾値超過、未取得、閾値が無効など）。同期のログを見る |
 | `error` | 503 | DB を読めない |
