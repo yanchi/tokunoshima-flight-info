@@ -273,7 +273,10 @@ final class FlightsPageTest extends WebTestCase
         $crawler = $this->client->request('GET', '/flights?date=2026-11-17');
 
         self::assertSame([['ZZ1003', '徳之島(TKN) → ZZZ', '10:00', '運航状況未確認']], $this->rows($crawler, '.board > .table-wrap table.flights'));
-        self::assertSame([['ZZ1005', '徳之島(TKN) → ZZZ', '備考参照', '11/24のみ・テスト用の備考', '運航状況未確認']], $this->rows($crawler, '.noted-flights table'));
+        self::assertSame(
+            [['ZZ1005', '徳之島(TKN) → ZZZ', '備考参照', '運航状況未確認'], ['備考：11/24のみ・テスト用の備考']],
+            $this->rows($crawler, '.noted-flights table'),
+        );
     }
 
     public function testEachDirectionGuidesItsOwnDates(): void

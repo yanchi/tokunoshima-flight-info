@@ -164,9 +164,21 @@ h2 {
     white-space: nowrap;
 }
 
-.flights .flight-note {
+/* The timetable's note is a row of its own below the flight. */
+.flights .noted-flight > * {
+    border-bottom: 0;
+}
+
+.flights .timetable-note td {
     white-space: normal;
-    min-width: 12rem;
+}
+
+.flight-note {
+    margin: 0;
+    /* Inside the screen even if the table is wider. */
+    position: sticky;
+    left: 0;
+    max-width: calc(100vw - 4rem);
 }
 
 .noted-flights {
@@ -189,6 +201,26 @@ h2 {
 
 .operation-text p {
     margin: 0;
+}
+
+/* A flight with a note: said in words in the status cell, and framed below. */
+.operation-note-marker {
+    display: block;
+    font-weight: bold;
+}
+
+.operation-note {
+    padding: 0.5rem 0.75rem;
+    border-left: 6px solid var(--color-warning-border);
+    background: var(--color-warning-bg);
+    /* A wide table scrolls sideways: keep the note inside the screen. */
+    position: sticky;
+    left: 0;
+    max-width: calc(100vw - 4rem);
+}
+
+.operation-note-title {
+    font-weight: bold;
 }
 
 .operation-free-text {
@@ -392,7 +424,8 @@ h2 {
         display: block;
     }
 
-    .flights .operation-time {
+    .flights .operation-time,
+    .flights .operation-note-marker {
         white-space: normal;
         word-break: keep-all;
     }

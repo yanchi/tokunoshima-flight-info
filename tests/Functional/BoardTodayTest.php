@@ -200,7 +200,7 @@ final class BoardTodayTest extends WebTestCase
         self::assertSame([['ZZ1001', '徳之島(TKN) → ZZZ', '09:00', '運航状況未確認']], $this->rows($main));
         self::assertSelectorTextSame('#noted-heading', '備考のある便');
         self::assertSame(
-            [['ZZ1003', '徳之島(TKN) → ZZZ', '備考参照', '11/16-23・テスト用の<備考>', '運航状況未確認']],
+            [['ZZ1003', '徳之島(TKN) → ZZZ', '備考参照', '運航状況未確認'], ['備考：11/16-23・テスト用の<備考>']],
             $this->rows($crawler, '.noted-flights table'),
         );
         // The timetable time of a noted flight is not on the page.
