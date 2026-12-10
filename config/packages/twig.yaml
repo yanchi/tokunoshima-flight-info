@@ -5,6 +5,8 @@ twig:
         timezone: Asia/Tokyo
     globals:
         sibling_ferry_site_url: 'https://ship.isl-mentor.com/'
+        # Absolute URLs for the link preview tags; never taken from the Host header.
+        site_url: 'https://flight.isl-mentor.com'
 
 when@test:
     twig:

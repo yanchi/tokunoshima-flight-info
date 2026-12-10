@@ -4,6 +4,21 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>{% block title %}徳之島空港 発着案内（非公式）{% endblock %}</title>
+        {# Link preview. The same text on every page, with no flight data: services cache the card. #}
+        {% set share_title = '徳之島空港 発着案内（非公式）' %}
+        {% set share_description = '徳之島空港の発着便の時刻表と当日の運航状況を確認できる、個人運営の非公式サイトです。' %}
+        <meta name="description" content="{{ share_description }}">
+        <meta property="og:type" content="website">
+        <meta property="og:locale" content="ja_JP">
+        <meta property="og:site_name" content="{{ share_title }}">
+        <meta property="og:title" content="{{ share_title }}">
+        <meta property="og:description" content="{{ share_description }}">
+        <meta property="og:url" content="{{ site_url }}{{ app.request ? app.request.requestUri : '/' }}">
+        <meta property="og:image" content="{{ site_url }}/images/ogp.png">
+        <meta property="og:image:width" content="1200">
+        <meta property="og:image:height" content="630">
+        <meta property="og:image:alt" content="{{ share_title }}">
+        <meta name="twitter:card" content="summary_large_image">
         <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><text y=%221.2em%22 font-size=%2296%22>✈️</text></svg>">
         {% block stylesheets %}
             <link rel="stylesheet" href="/styles/app.css">
