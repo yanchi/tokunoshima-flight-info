@@ -9,8 +9,6 @@
 
     <section class="info-section" aria-labelledby="sources-current">
         <h2 id="sources-current">本サイトで使うデータ</h2>
-        {# The ODPT notice required by its guideline 3.1 is in the footer of every page
-           (docs/data-source-verification.md §2, §8). #}
         <div class="table-wrap">
             <table class="info-table">
                 <thead>
@@ -41,6 +39,11 @@
         {% else %}
             <p>運航状況（遅延・欠航など）は表示していません。時刻表しかない便は「運航状況未確認」と表示します。</p>
         {% endif %}
+    </section>
+
+    <section class="info-section" aria-labelledby="sources-notice">
+        <h2 id="sources-notice">データの提供元について</h2>
+        {{ include('_odpt_notice.html.twig') }}
     </section>
 
     <section class="info-section" aria-labelledby="sources-handling">
