@@ -38,6 +38,8 @@ services:
       TIMETABLE_SUSPEND_AFTER_SECONDS: ${TIMETABLE_SUSPEND_AFTER_SECONDS:-604800}
       # 1 publishes the timetable without a comparison; empty keeps the gate.
       TIMETABLE_AUTO_PUBLISH: ${TIMETABLE_AUTO_PUBLISH:-}
+      # Empty: no Google Analytics tag (docs/deploy.md).
+      GA_MEASUREMENT_ID: ${GA_MEASUREMENT_ID:-}
       # Off unless exactly 1; leave it empty until the Go decision for operation
       # status (docs/deploy.md).
       OPERATION_STATUS_ENABLED: ${OPERATION_STATUS_ENABLED:-}

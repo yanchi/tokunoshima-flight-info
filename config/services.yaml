@@ -24,6 +24,8 @@ parameters:
     env(OPERATION_STATUS_ENABLED): ''
     # '1' publishes the stored timetable without a comparison (§7 step 7).
     env(TIMETABLE_AUTO_PUBLISH): ''
+    # Google Analytics 4 (G-XXXXXXXXXX). Empty: no tag is output.
+    env(GA_MEASUREMENT_ID): ''
     env(OPERATION_ALERT_ENABLED): ''
     env(OPERATION_MAX_AGE_SECONDS): '420'
     env(OPERATION_FUTURE_TOLERANCE_SECONDS): '60'
