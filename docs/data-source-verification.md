@@ -877,7 +877,7 @@ JAL 公式サイトへのリンクは**設置しない**。代わりに、リン
   - 「運航状況未確認」と「状況不明」の区別
   - 到着便画面での「出発済み」の表現
 - 空港は IATA コードだけで表示している。日本語の空港名は、検証済みの一次情報（ODPT `odpt:Airport` の名称など）の対応表から引く。対応表にない空港はコードだけを表示する。
-- ~~本番で問い合わせ先（旧 `CONTACT_ADDRESS`。2026-11-19 に `CONTACT_RECIPIENT` `CONTACT_FROM` `MAILER_DSN` へ置き換え）が空のまま公開できないよう、デプロイ前チェックを設ける（ODPT ガイドライン 3.1(3) で問い合わせ先の明記が必須）。~~ → 2026-10-29 に `APP_ENV=prod php bin/console app:check-deploy-config` を追加（`APP_SECRET` も対象）。2026-11-19 に `bin/release`（`docs/deploy.md`）から実行するようにした（#6）。本番イメージのエントリポイント（`docker/production/entrypoint.sh`）から呼ぶようにした（2026-11-19）。VPS への反映は未実施。
+- ~~本番で問い合わせ先（旧 `CONTACT_ADDRESS`。2026-11-19 に `CONTACT_RECIPIENT` `CONTACT_FROM` `MAILER_DSN` へ置き換え）が空のまま公開できないよう、デプロイ前チェックを設ける（ODPT ガイドライン 3.1(3) で問い合わせ先の明記が必須）。~~ → 2026-10-29 に `APP_ENV=prod php bin/console app:check-deploy-config` を追加（`APP_SECRET` も対象）。2026-11-19 に `bin/release`（`docs/deploy.md`）から実行するようにした（#6）。本番イメージのエントリポイント（`docker/production/entrypoint.sh`）から呼ぶようにした（2026-11-19）。VPS の本番も、このイメージで動いている（2026-11-27 の初回デプロイから）。
 
 ## 9. 問い合わせ事項（BLOCKED 一覧）
 
