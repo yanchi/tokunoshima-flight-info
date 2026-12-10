@@ -62,7 +62,8 @@ final class BoardOperationTest extends WebTestCase
         $crawler = $this->client->request('GET', '/');
 
         self::assertSame('出発前 運航情報の予定 09:00 見込み 09:00', $crawler->filter('table.flights tbody td')->last()->text());
-        $board = $crawler->filter('.board')->text();
+        // The explanation's denial is the one place the words may appear.
+        $board = str_replace('この表示は、予定どおりという意味ではありません。', '', $crawler->filter('.board')->text());
         self::assertStringNotContainsString('定刻', $board);
         self::assertStringNotContainsString('予定どおり', $board);
     }
