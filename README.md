@@ -51,12 +51,15 @@ php bin/console app:operation:prune   # 翌日に実行して、前日分を消�
 
 ```sh
 php bin/phpunit                          # テスト
+scripts/test.sh                          # 本番イメージと同じ PHP で、Docker の中でテスト（引数は PHPUnit に渡る）
 vendor/bin/phpstan analyse               # 静的解析
 vendor/bin/php-cs-fixer fix --dry-run --diff   # コーディング規約チェック
 composer lint                            # YAML設定・Twig・サービスコンテナの検証
 symfony server:start                     # 開発用サーバー（Symfony CLI）
 APP_ENV=prod php bin/console app:check-deploy-config  # 本番デプロイ前チェック（APP_SECRET・CONTACT_RECIPIENT・CONTACT_FROM・MAILER_DSN が空、または MAILER_DSN が何も送らない設定（`null://` `native://`）なら失敗。prod 以外では常に失敗。本番のリリースでは `bin/release` が実行する）
 ```
+
+手元の PHP 8.4.3 は、HTML パーサーが 4096 バイトの境目をまたぐ日本語を壊すため、画面のテストが落ちることがある（8.4.27 では再現しない）。`scripts/test.sh` を使うか、PHP を新しい版にする。
 
 ## ディレクトリ構成
 
