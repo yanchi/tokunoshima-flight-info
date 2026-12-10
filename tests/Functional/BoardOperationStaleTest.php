@@ -180,9 +180,9 @@ final class BoardOperationStaleTest extends WebTestCase
         self::assertSame('/', $crawler->filter('[data-operation-stale] a')->attr('href'));
         // What a flight row and the explanation fall back to.
         self::assertSelectorExists('table.flights [data-operation-value][data-operation-fallback="運航状況未確認"]');
-        self::assertStringStartsWith(
-            '本サイトは時刻表を表示しています。当日の遅れや欠航は反映していません。',
-            (string) $crawler->filter('.board-explanation')->attr('data-operation-fallback'),
+        self::assertSame(
+            '本サイトは時刻表を表示しています。当日の遅れや欠航は反映していません。'.self::OFFICIAL_SENTENCE,
+            $crawler->filter('.board-explanation')->attr('data-operation-fallback'),
         );
     }
 
