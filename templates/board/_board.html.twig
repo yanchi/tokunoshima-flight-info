@@ -97,7 +97,7 @@
                         <tr>
                             <th scope="col">便名</th>
                             <th scope="col">区間</th>
-                            <th scope="col">{{ is_departure ? '出発' : '到着' }}<wbr>予定</th>
+                            <th scope="col">{{ is_departure ? '出発' : '到着' }}<wbr>予定<wbr>（時刻表）</th>
                             {# No 変更後（見込み） column: an empty cell would read as "no
                                change" (CLAUDE.md §6). The times of the operation data are in
                                the status cell, only when the source gives them. #}
@@ -138,7 +138,7 @@
                             <tr>
                                 <th scope="col">便名</th>
                                 <th scope="col">区間</th>
-                                <th scope="col">{{ is_departure ? '出発' : '到着' }}<wbr>予定</th>
+                                <th scope="col">{{ is_departure ? '出発' : '到着' }}<wbr>予定<wbr>（時刻表）</th>
                                 <th scope="col">運航状況</th>
                             </tr>
                         </thead>

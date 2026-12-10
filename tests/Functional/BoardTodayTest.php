@@ -183,7 +183,7 @@ final class BoardTodayTest extends WebTestCase
         $crawler = $this->client->request('GET', '/?direction=arrival');
 
         self::assertSame([['ZZ1002', 'ZZZ → 徳之島(TKN)', '11:10', '運航状況未確認']], $this->rows($crawler, 'table.flights'));
-        self::assertSelectorTextSame('table.flights thead th:nth-child(3)', '到着予定');
+        self::assertSelectorTextSame('table.flights thead th:nth-child(3)', '到着予定（時刻表）');
     }
 
     public function testNotedFlightsAreListedApartWithTheRawNote(): void
@@ -332,7 +332,7 @@ final class BoardTodayTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/');
 
-        self::assertSame(['便名', '区間', '出発予定', '運航状況'], $crawler->filter('table.flights thead th')->each(static fn (Crawler $th): string => $th->text()));
+        self::assertSame(['便名', '区間', '出発予定（時刻表）', '運航状況'], $crawler->filter('table.flights thead th')->each(static fn (Crawler $th): string => $th->text()));
     }
 
     public function testWithdrawnDirectionIsNotShown(): void
