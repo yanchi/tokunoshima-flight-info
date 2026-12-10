@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://flight.isl-mentor.com/sitemap.xml

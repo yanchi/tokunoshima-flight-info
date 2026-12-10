@@ -7,7 +7,9 @@
         {# Link preview. The same text on every page, with no flight data: services cache the card. #}
         {% set share_title = '徳之島空港 発着案内（非公式）' %}
         {% set share_description = '徳之島空港の発着便の時刻表と当日の運航状況を確認できる、個人運営の非公式サイトです。' %}
-        <meta name="description" content="{{ share_description }}">
+        <meta name="description" content="{% block description %}{{ share_description }}{% endblock %}">
+        {# A page names its own address (canonical) or asks to stay out of search results. #}
+        {% block search_engine %}{% endblock %}
         <meta property="og:type" content="website">
         <meta property="og:locale" content="ja_JP">
         <meta property="og:site_name" content="{{ share_title }}">
@@ -19,7 +21,7 @@
         <meta property="og:image:height" content="630">
         <meta property="og:image:alt" content="{{ share_title }}">
         <meta name="twitter:card" content="summary_large_image">
-        <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><text y=%221.2em%22 font-size=%2296%22>✈️</text></svg>">
+        <link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
         {% if ga_measurement_id matches '/^G-[A-Z0-9]+$/D' %}
             <script async src="https://www.googletagmanager.com/gtag/js?id={{ ga_measurement_id }}"></script>
             <script>

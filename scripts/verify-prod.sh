@@ -139,6 +139,8 @@ fi
 echo '== pages'
 ok 'GET /' "$(code "$BASE/")" '200'
 ok 'GET /about' "$(code "$BASE/about")" '200'
+ok 'GET /robots.txt' "$(code "$BASE/robots.txt")" '200'
+ok 'GET /sitemap.xml' "$(code "$BASE/sitemap.xml")" '200'
 ok 'GET /sources' "$(code "$BASE/sources")" '200'
 ok 'GET /contact' "$(code "$BASE/contact")" '200'
 # Nothing is published on a fresh database, so the health check is 200.
