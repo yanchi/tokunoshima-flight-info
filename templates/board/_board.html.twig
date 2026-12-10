@@ -105,7 +105,7 @@
             {# Only where flights are listed: elsewhere "showing the timetable" would be false. #}
             {# Without usable status there is no generation time to point to. #}
             {% if operation_available %}
-                <p class="board-explanation" data-operation-fallback="{{ timetable_only_explanation }}{{ official_sentence }}">便の予定は時刻表です。運航状況は、データ生成時刻の時点の情報です。出発・到着の予定まで時間がある便は、「運航状況未確認」と表示されることがあります。{{ official_sentence }}</p>
+                <p class="board-explanation" data-operation-fallback="{{ timetable_only_explanation }}{{ official_sentence }}">便の予定は時刻表です。運航状況は、データ生成時刻の時点の情報です。出発・到着の予定まで時間がある便は、「運航状況未確認」と表示されることがあります。この表示は、予定どおりという意味ではありません。{{ official_sentence }}</p>
             {% else %}
                 <p class="board-explanation">{{ timetable_only_explanation }}{{ official_sentence }}</p>
             {% endif %}
