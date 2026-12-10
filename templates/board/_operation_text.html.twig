@@ -3,12 +3,15 @@
 {% if row.freeTextOmitted or row.freeTexts is not empty %}
     <tr class="operation-text" data-operation-value>
         <td colspan="{{ columns }}">
+            <div class="operation-note">
+            <p class="operation-note-title">運航情報の注記</p>
             {% if row.freeTextOmitted %}
                 <p>提供元の説明は表示していません。ご利用の航空会社の公式サイトでご確認ください。</p>
             {% endif %}
             {% for text in row.freeTexts %}
                 <p class="operation-free-text">{{ text }}</p>
             {% endfor %}
+            </div>
         </td>
     </tr>
 {% endif %}

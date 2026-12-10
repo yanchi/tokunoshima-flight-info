@@ -50,6 +50,7 @@ final class BoardOperationTest extends WebTestCase
         self::assertSelectorExists('table.flights .status[data-operation-value]');
         self::assertSelectorNotExists('.operation-unlinked');
         self::assertSelectorNotExists('.operation-text');
+        self::assertSelectorNotExists('.operation-note-marker');
         $this->assertNamesNoAirline();
     }
 
@@ -92,7 +93,10 @@ final class BoardOperationTest extends WebTestCase
         self::assertStringContainsString('<p class="operation-free-text">テスト用の概要</p>', $html);
         self::assertStringContainsString('<p class="operation-free-text">テスト用の&lt;script&gt;alert(1)&lt;/script&gt;</p>', $html);
         self::assertStringNotContainsString('<script>', $html);
-        self::assertCount(2, $crawler->filter('table.flights tr.operation-text[data-operation-value] p'));
+        self::assertCount(2, $crawler->filter('table.flights tr.operation-text[data-operation-value] p.operation-free-text'));
+        self::assertSelectorTextSame('table.flights .operation-note-title', '運航情報の注記');
+        // Hidden with the note once the status expires.
+        self::assertSelectorTextSame('table.flights .operation-note-marker[data-operation-value]', '⚠ 下に注記あり');
     }
 
     public function testFreeTextNamingAnAirlineIsHiddenAsAWhole(): void
@@ -102,7 +106,8 @@ final class BoardOperationTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/');
 
-        self::assertSelectorTextSame('table.flights .operation-text', self::OMITTED);
+        self::assertSelectorTextSame('table.flights .operation-text', '運航情報の注記 '.self::OMITTED);
+        self::assertSelectorExists('table.flights .operation-note-marker');
         self::assertStringNotContainsString('テスト用の見せない文', (string) $this->client->getResponse()->getContent());
         self::assertStringContainsString('天候調査中', $crawler->filter('table.flights')->text());
         $this->assertNamesNoAirline();
@@ -160,10 +165,10 @@ final class BoardOperationTest extends WebTestCase
         $crawler = $this->client->request('GET', '/');
 
         self::assertSame(
-            ['ZZ1003', '徳之島(TKN) → ZZZ', '備考参照', 'テスト用の備考', '天候調査中 運航情報の予定 09:00 見込み 09:10'],
+            ['ZZ1003', '徳之島(TKN) → ZZZ', '備考参照', '天候調査中 運航情報の予定 09:00 見込み 09:10 ⚠ 下に注記あり'],
             $this->rows($crawler, '.noted-flights table')[0],
         );
-        self::assertSelectorTextSame('.noted-flights .operation-text', 'テスト用の自由記述');
+        self::assertSelectorTextSame('.noted-flights .operation-text', '運航情報の注記 テスト用の自由記述');
     }
 
     public function testOperationOnlyFlightsAreListedApart(): void

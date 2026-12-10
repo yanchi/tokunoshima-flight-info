@@ -9,3 +9,7 @@
 {% if row.estimatedTime %}
     <span class="operation-time" data-operation-value>見込み {{ row.estimatedTime }}</span>
 {% endif %}
+{# The note is in the row below; its words are not interpreted here. #}
+{% if row.freeTextOmitted or row.freeTexts is not empty %}
+    <span class="operation-note-marker" data-operation-value><span aria-hidden="true">⚠</span> 下に注記あり</span>
+{% endif %}

@@ -164,17 +164,15 @@
                                 <th scope="col">便名</th>
                                 <th scope="col">区間</th>
                                 <th scope="col">{{ is_departure ? '出発' : '到着' }}<wbr>予定</th>
-                                <th scope="col">備考</th>
                                 <th scope="col">運航状況</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for flight in board.notedFlights %}
-                                <tr>
+                                <tr class="noted-flight">
                                     <th scope="row">{{ flight.flightNumber }}</th>
                                     <td><span class="airport">{{ airport_label(flight.origin) }}</span> <span class="airport">→ {{ airport_label(flight.destination) }}</span></td>
                                     <td>備考参照</td>
-                                    <td class="flight-note">{{ flight.note }}</td>
                                     <td>
                                         {%- if flight.operation -%}
                                             {{ include('board/_operation_status.html.twig', {row: flight.operation, fallback: flight_status_label(flight.status())}) }}
@@ -183,8 +181,12 @@
                                         {%- endif -%}
                                     </td>
                                 </tr>
+                                {# Below its flight, so the status stays on a narrow screen. #}
+                                <tr class="timetable-note">
+                                    <td colspan="4"><p class="flight-note">備考：{{ flight.note }}</p></td>
+                                </tr>
                                 {% if flight.operation %}
-                                    {{ include('board/_operation_text.html.twig', {row: flight.operation, columns: 5}) }}
+                                    {{ include('board/_operation_text.html.twig', {row: flight.operation, columns: 4}) }}
                                 {% endif %}
                             {% endfor %}
                         </tbody>
