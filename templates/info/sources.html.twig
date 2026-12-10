@@ -3,6 +3,8 @@
 {% set nav_current = 'sources' %}
 
 {% block title %}データの出典 | {{ parent() }}{% endblock %}
+{% block description %}徳之島空港の発着案内（非公式）で使うデータの出典と取り扱いをご案内します。{% endblock %}
+{% block search_engine %}<link rel="canonical" href="{{ site_url }}{{ path('info_sources') }}">{% endblock %}
 
 {% block body %}
     <h1>データの出典</h1>

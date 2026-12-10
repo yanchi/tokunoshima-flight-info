@@ -3,6 +3,8 @@
 {% set nav_current = 'about' %}
 
 {% block title %}このサイトについて | {{ parent() }}{% endblock %}
+{% block description %}徳之島空港の発着案内（非公式）の概要、免責事項、更新方針をご案内します。{% endblock %}
+{% block search_engine %}<link rel="canonical" href="{{ site_url }}{{ path('info_about') }}">{% endblock %}
 
 {% block body %}
     <h1>このサイトについて</h1>

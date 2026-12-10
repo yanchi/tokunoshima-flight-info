@@ -60,7 +60,7 @@ final class FlightsPageTest extends WebTestCase
         self::assertSelectorTextSame('.tabs [aria-current="page"]', '出発');
         self::assertSame([['ZZ1003', '徳之島(TKN) → ZZZ', '10:00', '運航状況未確認']], $this->rows($crawler));
         self::assertSelectorExists('table.flights time[datetime="2026-11-17T10:00:00+09:00"]');
-        self::assertPageTitleSame('11月17日の出発便 | 徳之島空港 発着案内（非公式）');
+        self::assertPageTitleSame('11月17日の出発便の時刻表 | 徳之島空港 発着案内（非公式）');
     }
 
     public function testArrivalsOfTheRequestedDay(): void
@@ -320,6 +320,25 @@ final class FlightsPageTest extends WebTestCase
 
         self::assertSelectorNotExists('.message--warning');
         self::assertSelectorTextSame('.board-empty', self::OUTSIDE);
+    }
+
+    public function testPublishedDayNamesItselfAsCanonical(): void
+    {
+        $this->storeBoth();
+
+        $crawler = $this->client->request('GET', '/flights?date=2026-11-17&direction=arrival&utm_source=x');
+
+        self::assertSame('https://flight.isl-mentor.com/flights?date=2026-11-17&direction=arrival', $crawler->filter('link[rel="canonical"]')->attr('href'));
+        self::assertSelectorNotExists('meta[name="robots"]');
+    }
+
+    public function testWithoutADateTheCanonicalPageIsToday(): void
+    {
+        $this->storeBoth();
+
+        $crawler = $this->client->request('GET', '/flights');
+
+        self::assertSame('https://flight.isl-mentor.com/', $crawler->filter('link[rel="canonical"]')->attr('href'));
     }
 
     public function testFooterLinkToTodayIsNotMarkedCurrent(): void

@@ -4,7 +4,9 @@
 {% set is_departure = board.direction.value == 'departure' %}
 {% set operation_expiry = board.operation.expiresInSeconds is not null %}
 
-{% block title %}本日の{{ is_departure ? '出発便' : '到着便' }} | {{ parent() }}{% endblock %}
+{% block title %}本日の{{ is_departure ? '出発便' : '到着便' }}の時刻表・運航状況 | {{ parent() }}{% endblock %}
+{% block description %}徳之島空港{{ is_departure ? 'を出発する' : 'に到着する' }}本日の航空便の時刻表と運航状況を確認できる、個人運営の非公式サイトです。{% endblock %}
+{% block search_engine %}<link rel="canonical" href="{{ site_url }}{{ path('board_today', is_departure ? {} : {direction: 'arrival'}) }}">{% endblock %}
 
 {# This page is where the back link leads. #}
 {% block back_link %}{% endblock %}

@@ -4,7 +4,18 @@
 {% set operation_expiry = board.operation.expiresInSeconds is not null %}
 {% set day = board.date.toDateTime|date('n月j日') %}
 
-{% block title %}{{ day }}の{{ is_departure ? '出発便' : '到着便' }} | {{ parent() }}{% endblock %}
+{% block title %}{{ day }}の{{ is_departure ? '出発便' : '到着便' }}の時刻表 | {{ parent() }}{% endblock %}
+{% block description %}徳之島空港{{ is_departure ? 'を出発する' : 'に到着する' }}{{ board.date.toDateTime|date('Y年n月j日') }}の航空便の時刻表を確認できる、個人運営の非公式サイトです。{% endblock %}
+{# A day without a timetable (a past one, say) has nothing to be found by.
+   Without a date this is the same page as `/`. #}
+{% block search_engine %}
+    {% if not board.isPublished %}
+        <meta name="robots" content="noindex">
+    {% else %}
+        {% set direction_param = is_departure ? {} : {direction: 'arrival'} %}
+        <link rel="canonical" href="{{ site_url }}{{ app.request and app.request.query.has('date') ? path('board_flights', {date: board.date.toString}|merge(direction_param)) : path('board_today', direction_param) }}">
+    {% endif %}
+{% endblock %}
 
 {% block body %}
     <h1>日付別の発着便</h1>

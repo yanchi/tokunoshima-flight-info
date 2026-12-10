@@ -3,6 +3,8 @@
 {% set nav_current = 'contact' %}
 
 {% block title %}お問い合わせ | {{ parent() }}{% endblock %}
+{% block description %}徳之島空港の発着案内（非公式）の運営者へのお問い合わせフォームです。{% endblock %}
+{% block search_engine %}<link rel="canonical" href="{{ site_url }}{{ path('contact') }}">{% endblock %}
 
 {% block body %}
     <h1>お問い合わせ</h1>
