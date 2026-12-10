@@ -143,7 +143,20 @@ final class InfoPagesTest extends WebTestCase
         );
     }
 
-    #[DataProvider('allPages')]
+    /**
+     * Every page with the footer, error pages included.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function footerPages(): iterable
+    {
+        yield from self::allPages();
+        yield 'flights' => ['/flights'];
+        yield 'contact' => ['/contact'];
+        yield 'not found' => ['/no-such-page'];
+    }
+
+    #[DataProvider('footerPages')]
     public function testFooterShowsTheShortOdptCreditAndLinksToTheFullNotice(string $path): void
     {
         $crawler = $this->client->request('GET', $path);
