@@ -255,7 +255,9 @@ VPS の cron から、起動中のコンテナの中で実行する：
 2. `GA_MEASUREMENT_ID` を渡す `compose.prod.yml` と、そのイメージを入れる（上の「リリース（デプロイ）の手順」の 3）。
 3. `.env.production` に `GA_MEASUREMENT_ID=G-XXXXXXXXXX` を書き、`dc up -d --wait` でコンテナを作り直す（`restart` では変わらない）。
 4. 確かめる：`/` のソースに `googletagmanager.com/gtag/js` がある。`/about` に「アクセス解析」がある。アナリティクスのリアルタイムに自分のアクセスが出る。
-5. Search Console で「URL プレフィックス」のプロパティ `https://flight.isl-mentor.com/` を追加し、所有権の確認方法で「Google アナリティクス」を選ぶ。1 と同じ Google アカウント（プロパティの編集権限があるもの）で行う。確認の状態を保つため、タグは消さない。
+5. Search Console で「URL プレフィックス」のプロパティ `https://flight.isl-mentor.com/` を追加する。親ドメイン（`isl-mentor.com`）のドメイン プロパティを確認済みの Google アカウントなら、所有権は DNS のレコードで自動で確認される。確認の状態を保つため、その DNS のレコードは消さない。
+
+本番では、2026-12-10 18:45 JST に `GA_MEASUREMENT_ID` を設定した。`/`・`/about`・`/sources`・`/contact` にタグが出ること、Chrome で `page_view` が送信されること、アナリティクスのリアルタイムにアクセスが出ること、Cookie をすべて無効にした Chrome では送信されないこと（`/about` の説明のとおり）を確認した。Search Console も同日に追加し、所有権は DNS で自動確認された。
 
 ## 監視
 
