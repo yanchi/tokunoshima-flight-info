@@ -6,8 +6,11 @@ namespace App\Command;
 
 use App\Application\Contact\MailAddress;
 use App\Application\Operation\OperationSwitch;
+use App\Application\Outlook\OutlookSwitch;
 use App\Domain\Flight\OperationFreshnessPolicy;
 use App\Domain\Flight\TimetableFreshnessPolicy;
+use App\Domain\Outlook\CancellationDefinition;
+use App\Domain\Outlook\OutlookStageScale;
 use App\Infrastructure\Contact\MailerDsnCheck;
 use Doctrine\DBAL\Tools\DsnParser;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -47,6 +50,9 @@ final class CheckDeployConfigCommand extends Command
         private readonly string $operationDatabaseUrl,
         #[Autowire(env: 'resolve:DATABASE_URL')]
         private readonly string $databaseUrl,
+        private readonly OutlookSwitch $outlookSwitch,
+        private readonly CancellationDefinition $cancellationDefinition,
+        private readonly OutlookStageScale $outlookStageScale,
     ) {
         parent::__construct();
     }
@@ -64,6 +70,7 @@ final class CheckDeployConfigCommand extends Command
         }
 
         $missing = [];
+        $warnings = [];
         if ('' === trim($this->appSecret)) {
             $missing[] = 'APP_SECRET';
         }
@@ -97,6 +104,30 @@ final class CheckDeployConfigCommand extends Command
             if (null === $operationFile || $operationFile === self::sqliteFile($this->databaseUrl)) {
                 $missing[] = 'OPERATION_DATABASE_URL';
             }
+        }
+
+        // Switched on with nothing defined would count nothing while the page
+        // is shown, which reads as "no cancellations" (specs/002 FR-004).
+        if ($this->outlookSwitch->isEnabled()) {
+            // The same conditions as OutlookVisibility: otherwise the page is
+            // hidden (or nothing is counted) while the feature reads as on.
+            // Operation status being off is only a warning: the emergency stop
+            // of operation status (docs/deploy.md) empties that setting alone,
+            // and a failure here would stop the container, and the timetable
+            // with it. /outlook is hidden by OutlookVisibility meanwhile.
+            if (!$this->operationSwitch->isEnabled()) {
+                $warnings[] = 'OUTLOOK_ENABLED is on while OPERATION_STATUS_ENABLED is off: /outlook is hidden';
+            }
+            if ($this->cancellationDefinition->isEmpty()) {
+                $missing[] = 'OUTLOOK_CANCELLED_STATUSES';
+            }
+            if (!$this->outlookStageScale->isValid()) {
+                $missing[] = 'OUTLOOK_MIN_FLIGHTS / OUTLOOK_STAGE_LOW_RATE / OUTLOOK_STAGE_HIGH_RATE';
+            }
+        }
+
+        foreach ($warnings as $warning) {
+            $errorOutput->writeln(\sprintf('<comment>Warning: %s</comment>', $warning));
         }
 
         if ([] !== $missing) {

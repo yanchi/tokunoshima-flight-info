@@ -27,6 +27,13 @@ parameters:
     # Google Analytics 4 (G-XXXXXXXXXX). Empty: no tag is output.
     env(GA_MEASUREMENT_ID): ''
     env(OPERATION_ALERT_ENABLED): ''
+    # Cancellation outlook (specs/002-cancellation-outlook). Off unless
+    # OUTLOOK_ENABLED is exactly '1'. Raw strings, validated in the domain.
+    env(OUTLOOK_ENABLED): ''
+    env(OUTLOOK_CANCELLED_STATUSES): ''
+    env(OUTLOOK_MIN_FLIGHTS): '200'
+    env(OUTLOOK_STAGE_LOW_RATE): '0.02'
+    env(OUTLOOK_STAGE_HIGH_RATE): '0.05'
     env(OPERATION_MAX_AGE_SECONDS): '420'
     env(OPERATION_FUTURE_TOLERANCE_SECONDS): '60'
     env(OPERATION_DATABASE_URL): 'sqlite:///%kernel.project_dir%/var/operation/operation_%kernel.environment%.db'
@@ -97,6 +104,26 @@ services:
             $logger: '@monolog.logger.operation_sync'
 
     App\Infrastructure\Notification\MailerOperationAlertNotifier:
+        arguments:
+            $logger: '@monolog.logger.operation_sync'
+
+    # Cancellation outlook. Disabled by default; nothing is counted while the
+    # definition of a cancellation is empty.
+    App\Application\Outlook\OutlookSwitch:
+        arguments:
+            $enabled: '%env(OUTLOOK_ENABLED)%'
+
+    App\Domain\Outlook\CancellationDefinition:
+        arguments:
+            $setting: '%env(OUTLOOK_CANCELLED_STATUSES)%'
+
+    App\Domain\Outlook\OutlookStageScale:
+        arguments:
+            $minFlights: '%env(OUTLOOK_MIN_FLIGHTS)%'
+            $lowRate: '%env(OUTLOOK_STAGE_LOW_RATE)%'
+            $highRate: '%env(OUTLOOK_STAGE_HIGH_RATE)%'
+
+    App\Application\Outlook\CountClosedDays:
         arguments:
             $logger: '@monolog.logger.operation_sync'
 
@@ -176,6 +203,9 @@ when@test:
             public: true
         test.odpt_timetable_client:
             alias: App\Infrastructure\Provider\Odpt\OdptTimetableClient
+            public: true
+        test.outlook_repository:
+            alias: App\Application\Port\OutlookRepositoryInterface
             public: true
         test.clock:
             alias: Psr\Clock\ClockInterface

@@ -1,0 +1,76 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}過去の集計にもとづく欠航のしやすさ | {{ parent() }}{% endblock %}
+{% block description %}徳之島空港の発着便について、過去の集計にもとづく欠航のしやすさの目安をご案内します。{% endblock %}
+{% block search_engine %}<meta name="robots" content="noindex">{% endblock %}
+
+{% set stage_labels = {few: '少ない', some: 'ややある', many: '多い'} %}
+{% set stage_icons = {few: '○', some: '△', many: '▲'} %}
+{% set directions = {departure: '出発', arrival: '到着'} %}
+
+{% block body %}
+    <h1>過去の集計にもとづく欠航のしやすさ</h1>
+
+    <section class="info-section" aria-labelledby="outlook-notes">
+        <h2 id="outlook-notes">この表の見かた</h2>
+        <ul>
+            <li>過去の集計にもとづく予報（目安）です。確定した運航状況ではありません。その日の運航を約束するものではありません。</li>
+            <li>{{ include('_official_status_sentence.html.twig')|trim }}</li>
+            <li>欠航には天気以外の理由も含みます。路線による差は反映していません。</li>
+            <li>応答が得られなかった日は数えていません。欠航の多い日ほど数えられないことがあり、実際より欠航が少なく表示されることがあります。</li>
+            <li>月の最後の日まで数え終えてから、その月を集計に加えます。今月の分はまだ含まれません。</li>
+            <li>集計の元は、運航状況（出発・到着の情報）です。</li>
+            <li>集計は月ごと、出発・到着ごとの便数だけで、特定の日や便の記録ではありません。</li>
+        </ul>
+        {% if view.startedOn %}
+            <p>集計の開始：{{ view.startedOn.toDateTime|date('Y年n月j日') }}{% if view.latestYear is not null %}　{{ view.latestYear }}年{{ view.latestMonth }}月分までを集計{% endif %}</p>
+        {% endif %}
+    </section>
+
+    <section class="info-section" aria-labelledby="outlook-table">
+        <h2 id="outlook-table">月ごとの目安</h2>
+        {% if view.months is empty %}
+            <p>集計がまだありません。</p>
+        {% else %}
+            <div class="table-wrap">
+                <table class="info-table">
+                    <caption>暦の月（年をまたいで合計）と出発・到着ごとの、欠航便数と予定便数</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">月</th>
+                            <th scope="col">出発</th>
+                            <th scope="col">到着</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for month, cells in view.months %}
+                            <tr>
+                                <th scope="row">{{ month }}月</th>
+                                {% for direction, label in directions %}
+                                    <td>
+                                        {% set cell = cells[direction] ?? null %}
+                                        {% if cell is null %}
+                                            集計がまだ足りません
+                                        {% else %}
+                                            {% if cell.isSufficient %}
+                                                {% set stage = cell.stage.value %}
+                                                <span class="outlook-stage"><span aria-hidden="true">{{ stage_icons[stage] }}</span> {{ stage_labels[stage] }}</span><br>
+                                                欠航 {{ cell.cancelledFlights }} 便／予定 {{ cell.scheduledFlights }} 便
+                                            {% else %}
+                                                集計がまだ足りません
+                                            {% endif %}
+                                            <br><small>{{ cell.years|map(y => y ~ '年')|join('・') }}の{{ month }}月（{{ cell.countedDays }}日分）</small>
+                                        {% endif %}
+                                    </td>
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <p><small>出発・到着それぞれ、各年の同じ月の予定便数の合計が {{ view.minFlights }} 便に満たない場合は、数字も目安も表示しません。まだ集計に加えていない月（今月を含む）は、表に載せていません（欠航がないという意味ではありません）。</small></p>
+        {% endif %}
+    </section>
+
+    <p><a href="{{ path('board_today') }}">本日の発着便と運航状況を見る</a></p>
+{% endblock %}

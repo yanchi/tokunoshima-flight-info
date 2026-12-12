@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Command;
 
 use App\Application\Operation\OperationSwitch;
+use App\Application\Outlook\OutlookSwitch;
 use App\Command\CheckDeployConfigCommand;
 use App\Domain\Flight\OperationFreshnessPolicy;
 use App\Domain\Flight\TimetableFreshnessPolicy;
+use App\Domain\Outlook\CancellationDefinition;
+use App\Domain\Outlook\OutlookStageScale;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Command\Command;
@@ -86,6 +89,66 @@ final class CheckDeployConfigCommandTest extends TestCase
         self::assertStringNotContainsString('do-not-print-this', $tester->getDisplay().$tester->getErrorOutput());
     }
 
+    public function testOutlookSettingsAreNotCheckedWhileItIsOff(): void
+    {
+        $tester = new CommandTester(self::build(outlook: '', cancelled: '', lowRate: 'x'));
+
+        self::assertSame(Command::SUCCESS, $tester->execute([]));
+    }
+
+    public function testFailsWhenTheOutlookIsOnWithoutADefinitionOfACancellation(): void
+    {
+        $tester = new CommandTester(self::build(enabled: '1', key: 'test-key', outlook: '1'));
+
+        self::assertSame(Command::FAILURE, $tester->execute([], ['capture_stderr_separately' => true]));
+        self::assertStringContainsString('OUTLOOK_CANCELLED_STATUSES', $tester->getErrorOutput());
+    }
+
+    public function testFailsWhenTheOutlookIsOnWithAnUnknownStatusInTheDefinition(): void
+    {
+        $tester = new CommandTester(self::build(enabled: '1', key: 'test-key', outlook: '1', cancelled: 'cancelled,no_such_status'));
+
+        self::assertSame(Command::FAILURE, $tester->execute([], ['capture_stderr_separately' => true]));
+        self::assertStringContainsString('OUTLOOK_CANCELLED_STATUSES', $tester->getErrorOutput());
+    }
+
+    public function testFailsWhenTheOutlookIsOnWithInvalidBoundaries(): void
+    {
+        $tester = new CommandTester(self::build(enabled: '1', key: 'test-key', outlook: '1', cancelled: 'cancelled', lowRate: '0.9'));
+
+        self::assertSame(Command::FAILURE, $tester->execute([], ['capture_stderr_separately' => true]));
+        self::assertStringContainsString('OUTLOOK_STAGE_LOW_RATE', $tester->getErrorOutput());
+    }
+
+    public function testOnlyWarnsWhenTheOutlookIsOnWhileOperationStatusIsOff(): void
+    {
+        // The emergency stop of operation status empties that setting alone; the
+        // check runs at start-up, and failing it would stop the whole site.
+        $tester = new CommandTester(self::build(outlook: '1', cancelled: 'cancelled'));
+
+        self::assertSame(Command::SUCCESS, $tester->execute([], ['capture_stderr_separately' => true]));
+        self::assertStringContainsString('Deploy settings OK.', $tester->getDisplay());
+        self::assertStringContainsString('OPERATION_STATUS_ENABLED is off: /outlook is hidden', $tester->getErrorOutput());
+    }
+
+    public function testAWarningIsShownEvenWhenASettingFails(): void
+    {
+        // Operation status is off (a warning) and no cancellation is defined (a failure).
+        $tester = new CommandTester(self::build(outlook: '1'));
+
+        self::assertSame(Command::FAILURE, $tester->execute([], ['capture_stderr_separately' => true]));
+        self::assertStringContainsString('OUTLOOK_CANCELLED_STATUSES', $tester->getErrorOutput());
+        self::assertStringContainsString('OPERATION_STATUS_ENABLED is off: /outlook is hidden', $tester->getErrorOutput());
+    }
+
+    public function testPassesWhenTheOutlookIsOnAndSet(): void
+    {
+        $tester = new CommandTester(self::build(enabled: '1', key: 'test-key', outlook: '1', cancelled: 'cancelled'));
+
+        self::assertSame(Command::SUCCESS, $tester->execute([], ['capture_stderr_separately' => true]));
+        self::assertSame('', $tester->getErrorOutput(), 'No warning when everything is set.');
+    }
+
     public function testFailsAndNamesInvalidTimetableThresholds(): void
     {
         $tester = new CommandTester(self::build(thresholds: new TimetableFreshnessPolicy('604800', '259200')));
@@ -157,6 +220,9 @@ final class CheckDeployConfigCommandTest extends TestCase
         string $key = '',
         string $operationUrl = 'sqlite:////srv/var/operation/operation.db',
         string $timetableUrl = 'sqlite:////srv/var/data/tkn.db',
+        string $outlook = '',
+        string $cancelled = '',
+        string $lowRate = '0.02',
     ): CheckDeployConfigCommand {
         return new CheckDeployConfigCommand(
             $environment,
@@ -170,6 +236,9 @@ final class CheckDeployConfigCommandTest extends TestCase
             $key,
             $operationUrl,
             $timetableUrl,
+            new OutlookSwitch($outlook),
+            new CancellationDefinition($cancelled),
+            new OutlookStageScale('200', $lowRate, '0.05'),
         );
     }
 }

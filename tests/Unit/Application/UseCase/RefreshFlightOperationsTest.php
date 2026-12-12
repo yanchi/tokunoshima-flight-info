@@ -20,6 +20,7 @@ use App\Domain\Flight\OperationStatus;
 use App\Domain\Flight\ServiceDate;
 use App\Infrastructure\Persistence\Operation\SqliteOperationStore;
 use App\Tests\Support\FictionalOperation;
+use App\Tests\Support\NoCounting;
 use App\Tests\Support\PassThroughOperationLock;
 use App\Tests\Support\RecordingAlertNotifier;
 use App\Tests\Support\RecordingLogger;
@@ -241,7 +242,7 @@ final class RefreshFlightOperationsTest extends TestCase
             $provider,
             $this->store,
             $lock,
-            new PruneFlightOperations($this->store, $lock, $this->clock, $this->logger),
+            new PruneFlightOperations($this->store, $lock, $this->clock, $this->logger, NoCounting::for($this->store, $this->clock, $this->logger)),
             $this->clock,
             $this->logger,
             new FreeTextPolicy(),

@@ -21,6 +21,16 @@
         <!-- Off in tests, even if exported for a local check. -->
         <env name="OPERATION_STATUS_ENABLED" value="" force="true" />
         <server name="OPERATION_STATUS_ENABLED" value="" force="true" />
+        <env name="OUTLOOK_ENABLED" value="" force="true" />
+        <server name="OUTLOOK_ENABLED" value="" force="true" />
+        <env name="OUTLOOK_CANCELLED_STATUSES" value="" force="true" />
+        <server name="OUTLOOK_CANCELLED_STATUSES" value="" force="true" />
+        <env name="OUTLOOK_MIN_FLIGHTS" value="200" force="true" />
+        <server name="OUTLOOK_MIN_FLIGHTS" value="200" force="true" />
+        <env name="OUTLOOK_STAGE_LOW_RATE" value="0.02" force="true" />
+        <server name="OUTLOOK_STAGE_LOW_RATE" value="0.02" force="true" />
+        <env name="OUTLOOK_STAGE_HIGH_RATE" value="0.05" force="true" />
+        <server name="OUTLOOK_STAGE_HIGH_RATE" value="0.05" force="true" />
         <env name="TIMETABLE_AUTO_PUBLISH" value="" force="true" />
         <server name="TIMETABLE_AUTO_PUBLISH" value="" force="true" />
     </php>

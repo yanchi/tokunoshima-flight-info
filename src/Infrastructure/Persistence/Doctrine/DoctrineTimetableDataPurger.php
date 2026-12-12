@@ -7,6 +7,8 @@ namespace App\Infrastructure\Persistence\Doctrine;
 use App\Application\Port\TimetableDataPurgerInterface;
 use App\Application\Purge\TimetablePurgeResult;
 use App\Application\Purge\TimetableSpaceNotReclaimed;
+use App\Infrastructure\Persistence\Doctrine\Entity\OutlookMonthlyCount;
+use App\Infrastructure\Persistence\Doctrine\Entity\OutlookState;
 use App\Infrastructure\Persistence\Doctrine\Entity\TimetableFetchRecord;
 use App\Infrastructure\Persistence\Doctrine\Entity\TimetableFlight;
 use App\Infrastructure\Persistence\Doctrine\Entity\TimetableGateManualWithdrawal;
@@ -25,6 +27,8 @@ final readonly class DoctrineTimetableDataPurger implements TimetableDataPurgerI
      * so a table added later is not left out by mistake.
      */
     public const ENTITIES = [
+        OutlookMonthlyCount::class,
+        OutlookState::class,
         TimetableGateManualWithdrawal::class,
         TimetableGateWithdrawal::class,
         TimetableGateVersionRecord::class,

@@ -444,3 +444,7 @@ h2 {
         word-break: keep-all;
     }
 }
+
+.outlook-stage {
+    font-weight: bold;
+}

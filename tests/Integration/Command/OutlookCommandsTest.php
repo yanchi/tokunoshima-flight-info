@@ -1,0 +1,225 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Integration\Command;
+
+use App\Application\DTO\OperationSnapshot;
+use App\Application\Port\OperationStoreInterface;
+use App\Application\Port\OutlookRepositoryInterface;
+use App\Domain\Flight\Direction;
+use App\Domain\Flight\OperationStatus;
+use App\Domain\Flight\ServiceDate;
+use App\Tests\Support\FictionalOperation;
+use App\Tests\Support\ResetsDatabaseSchema;
+use App\Tests\Support\ResetsOperationStore;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\Clock;
+use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Clock\NativeClock;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Tester\CommandTester;
+
+/**
+ * The prune command counts the days that are over before it deletes them,
+ * and the two outlook commands. TEST ONLY data. "Now" is 00:00:02 JST on
+ * 2026-11-16; the stored snapshots are of 2026-11-15.
+ */
+final class OutlookCommandsTest extends KernelTestCase
+{
+    use ResetsDatabaseSchema;
+    use ResetsOperationStore;
+
+    protected function setUp(): void
+    {
+        self::deleteOperationDatabase();
+        Clock::set(new MockClock('2026-11-15T15:00:02+00:00'));
+        self::setEnvironment('1', 'cancelled');
+    }
+
+    protected function tearDown(): void
+    {
+        self::setEnvironment('', '');
+        Clock::set(new NativeClock());
+        parent::tearDown();
+        self::deleteOperationDatabase();
+    }
+
+    public function testCountsTheFinishedDayAndThenDeletesIt(): void
+    {
+        $this->bootWithSchema();
+        $this->storeDay();
+
+        self::assertSame(Command::SUCCESS, $this->tester('app:operation:prune')->execute([]));
+
+        $counts = self::repository()->monthlyCounts();
+        self::assertCount(2, $counts);
+        // Ordered by direction: arrival (on time) first, then departure (cancelled).
+        self::assertSame([0, 1], [$counts[0]->cancelledFlights, $counts[0]->scheduledFlights]);
+        self::assertSame([1, 1], [$counts[1]->cancelledFlights, $counts[1]->scheduledFlights]);
+        self::assertSame([], self::store()->findClosedSnapshots(ServiceDate::fromString('2026-11-16')));
+    }
+
+    public function testTheSyncCountsTheFinishedDayBeforeItsOwnPruneDeletesIt(): void
+    {
+        // The sync prunes first, whichever of sync and prune starts at 00:00.
+        $_SERVER['OPERATION_STATUS_ENABLED'] = $_ENV['OPERATION_STATUS_ENABLED'] = '1';
+        try {
+            $this->bootWithSchema();
+            $this->storeDay();
+
+            // It fails to fetch (no key in tests), after the prune.
+            $this->tester('app:operation:sync')->execute([]);
+
+            self::assertCount(2, self::repository()->monthlyCounts());
+            self::assertSame('2026-11-15', self::repository()->progress()->lastCountedDate?->toString());
+            self::assertSame([], self::store()->findClosedSnapshots(ServiceDate::fromString('2026-11-16')));
+        } finally {
+            $_SERVER['OPERATION_STATUS_ENABLED'] = $_ENV['OPERATION_STATUS_ENABLED'] = '';
+        }
+    }
+
+    public function testCountingFailureDoesNotStopTheDeletionOrTheExitCode(): void
+    {
+        $this->bootWithSchema();
+        $connection = self::getContainer()->get('doctrine.dbal.default_connection');
+        $connection->executeStatement('DROP TABLE outlook_monthly_count');
+        $this->storeDay();
+
+        self::assertSame(Command::SUCCESS, $this->tester('app:operation:prune')->execute([]));
+
+        self::assertSame([], self::store()->findClosedSnapshots(ServiceDate::fromString('2026-11-16')));
+    }
+
+    public function testNothingIsCountedWhileDisabledOrUndefined(): void
+    {
+        foreach ([['', 'cancelled'], ['1', '']] as [$enabled, $definition]) {
+            self::ensureKernelShutdown();
+            self::deleteOperationDatabase();
+            self::setEnvironment($enabled, $definition);
+            $this->bootWithSchema();
+            $this->storeDay();
+
+            self::assertSame(Command::SUCCESS, $this->tester('app:operation:prune')->execute([]));
+
+            self::assertSame([], self::repository()->monthlyCounts());
+            self::assertSame([], self::store()->findClosedSnapshots(ServiceDate::fromString('2026-11-16')));
+        }
+    }
+
+    public function testTheSameDayIsNotCountedTwice(): void
+    {
+        $this->bootWithSchema();
+        $this->storeDay();
+        $this->tester('app:operation:prune')->execute([]);
+        // The same day comes back, as if the deletion had failed the first time.
+        $this->storeDay();
+
+        $this->tester('app:operation:prune')->execute([]);
+
+        self::assertSame(1, self::repository()->monthlyCounts()[0]->countedDays);
+    }
+
+    public function testStatusShowsCountsButNoFlight(): void
+    {
+        $this->bootWithSchema();
+        $this->storeDay();
+        $this->tester('app:operation:prune')->execute([]);
+
+        $tester = $this->tester('app:outlook:status');
+
+        self::assertSame(Command::SUCCESS, $tester->execute([]));
+        $display = $tester->getDisplay();
+        self::assertStringContainsString('2026-11-15', $display);
+        self::assertStringContainsString('2026-11', $display);
+        self::assertStringNotContainsString('ZZ1001', $display);
+    }
+
+    public function testStatusWorksBeforeAnythingWasCounted(): void
+    {
+        $this->bootWithSchema();
+
+        $tester = $this->tester('app:outlook:status');
+
+        self::assertSame(Command::SUCCESS, $tester->execute([]));
+        self::assertStringContainsString('Enabled', $tester->getDisplay());
+    }
+
+    public function testPurgeDeletesTheCountsEvenWhileDisabledAndMayBeRepeated(): void
+    {
+        $this->bootWithSchema();
+        $this->storeDay();
+        $this->tester('app:operation:prune')->execute([]);
+        self::ensureKernelShutdown();
+        self::setEnvironment('', '');
+        self::bootKernel();
+
+        $tester = $this->tester('app:outlook:purge');
+        self::assertSame(Command::SUCCESS, $tester->execute([]));
+        self::assertStringContainsString('2 rows deleted', $tester->getDisplay());
+        self::assertSame(Command::SUCCESS, $tester->execute([]));
+
+        self::assertSame([], self::repository()->monthlyCounts());
+        self::assertNull(self::repository()->progress()->lastCountedDate);
+    }
+
+    public function testTheLicenceEndPurgeDeletesTheCountsToo(): void
+    {
+        $this->bootWithSchema();
+        $this->storeDay();
+        $this->tester('app:operation:prune')->execute([]);
+        self::assertNotSame([], self::repository()->monthlyCounts());
+
+        self::assertSame(Command::SUCCESS, $this->tester('app:timetable:purge')->execute(['--confirm' => true]));
+
+        self::assertSame([], self::repository()->monthlyCounts());
+        self::assertNull(self::repository()->progress()->lastCountedDate);
+    }
+
+    private function bootWithSchema(): void
+    {
+        self::bootKernel();
+        self::resetDatabaseSchema(self::getContainer());
+    }
+
+    /**
+     * A cancelled and an on-time flight, due at 09:00 and 21:00, fetched at 23:30 JST.
+     */
+    private function storeDay(): void
+    {
+        $store = self::store();
+        $snapshot = new OperationSnapshot(ServiceDate::fromString('2026-11-15'), Direction::Departure, new \DateTimeImmutable('2026-11-15T14:30:00+00:00'), [
+            FictionalOperation::flight(status: OperationStatus::Cancelled, scheduledTime: '09:00'),
+        ]);
+        $store->replace($snapshot, new \DateTimeImmutable('2026-11-15T14:31:00+00:00'));
+        $store->replace(new OperationSnapshot(ServiceDate::fromString('2026-11-15'), Direction::Arrival, new \DateTimeImmutable('2026-11-15T14:30:00+00:00'), [
+            FictionalOperation::flight(Direction::Arrival, status: OperationStatus::OnTime, scheduledTime: '21:00'),
+        ]), new \DateTimeImmutable('2026-11-15T14:31:00+00:00'));
+    }
+
+    private function tester(string $command): CommandTester
+    {
+        return new CommandTester(new Application(self::$kernel ?? self::bootKernel())->find($command));
+    }
+
+    private static function setEnvironment(string $enabled, string $definition): void
+    {
+        $_SERVER['OUTLOOK_ENABLED'] = $_ENV['OUTLOOK_ENABLED'] = $enabled;
+        $_SERVER['OUTLOOK_CANCELLED_STATUSES'] = $_ENV['OUTLOOK_CANCELLED_STATUSES'] = $definition;
+    }
+
+    private static function store(): OperationStoreInterface
+    {
+        $store = self::getContainer()->get('test.operation_store');
+
+        return $store;
+    }
+
+    private static function repository(): OutlookRepositoryInterface
+    {
+        $repository = self::getContainer()->get('test.outlook_repository');
+
+        return $repository;
+    }
+}
