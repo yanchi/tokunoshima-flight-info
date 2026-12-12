@@ -35,10 +35,12 @@ final readonly class PruneFlightOperations
     public function execute(): bool
     {
         try {
+            // The weather is fetched before the lock: nothing slow runs under it.
+            $weather = $this->countClosedDays->prepareWeather();
             // The date is read inside the lock, after any wait for it.
-            $deleted = $this->lock->runExclusively(function (): int {
+            $deleted = $this->lock->runExclusively(function () use ($weather): int {
                 // Never throws: a failure to count does not stop the deletion.
-                $this->countClosedDays->execute();
+                $this->countClosedDays->execute($weather);
 
                 return $this->store->prune(ServiceDate::fromInstant($this->clock->now()));
             });

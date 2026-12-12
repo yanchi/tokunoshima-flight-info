@@ -34,6 +34,13 @@ parameters:
     env(OUTLOOK_MIN_FLIGHTS): '200'
     env(OUTLOOK_STAGE_LOW_RATE): '0.02'
     env(OUTLOOK_STAGE_HIGH_RATE): '0.05'
+    # Weather (specs/003-weather-outlook). Off unless OUTLOOK_WEATHER_ENABLED is
+    # exactly '1'. The thresholds are provisional until the operator approves them.
+    env(OUTLOOK_WEATHER_ENABLED): ''
+    env(OUTLOOK_WEATHER_GUST_WINDY_KMH): '40'
+    env(OUTLOOK_WEATHER_GUST_STRONG_KMH): '55'
+    env(OUTLOOK_WEATHER_VISIBILITY_POOR_M): '5000'
+    env(OUTLOOK_WEATHER_MAX_AGE_SECONDS): '43200'
     env(OPERATION_MAX_AGE_SECONDS): '420'
     env(OPERATION_FUTURE_TOLERANCE_SECONDS): '60'
     env(OPERATION_DATABASE_URL): 'sqlite:///%kernel.project_dir%/var/operation/operation_%kernel.environment%.db'
@@ -123,6 +130,31 @@ services:
             $lowRate: '%env(OUTLOOK_STAGE_LOW_RATE)%'
             $highRate: '%env(OUTLOOK_STAGE_HIGH_RATE)%'
 
+    App\Application\Outlook\WeatherSwitch:
+        arguments:
+            $enabled: '%env(OUTLOOK_WEATHER_ENABLED)%'
+
+    App\Domain\Outlook\WeatherCategoryScheme:
+        arguments:
+            $windyFromKmh: '%env(OUTLOOK_WEATHER_GUST_WINDY_KMH)%'
+            $strongFromKmh: '%env(OUTLOOK_WEATHER_GUST_STRONG_KMH)%'
+            $poorBelowMeters: '%env(OUTLOOK_WEATHER_VISIBILITY_POOR_M)%'
+
+    App\Application\Outlook\DayWeatherCategorizer:
+        arguments:
+            $logger: '@monolog.logger.operation_sync'
+
+    # The forecast of the coming days is kept by the cron command and read by the
+    # page: a pool of its own (config/packages/cache.yaml).
+    App\Application\Outlook\WeatherForecastStore:
+        arguments:
+            $cache: '@cache.outlook_weather'
+            $maxAgeSeconds: '%env(OUTLOOK_WEATHER_MAX_AGE_SECONDS)%'
+
+    App\Application\UseCase\RefreshWeatherForecast:
+        arguments:
+            $logger: '@monolog.logger.operation_sync'
+
     App\Application\Outlook\CountClosedDays:
         arguments:
             $logger: '@monolog.logger.operation_sync'
@@ -203,6 +235,14 @@ when@test:
             public: true
         test.odpt_timetable_client:
             alias: App\Infrastructure\Provider\Odpt\OdptTimetableClient
+            public: true
+        # No test may reach the weather source: it answers from this stub.
+        App\Tests\Support\StubWeatherProvider: ~
+        App\Application\Port\WeatherProviderInterface:
+            alias: App\Tests\Support\StubWeatherProvider
+            public: true
+        test.refresh_weather_forecast:
+            alias: App\Application\UseCase\RefreshWeatherForecast
             public: true
         test.outlook_repository:
             alias: App\Application\Port\OutlookRepositoryInterface

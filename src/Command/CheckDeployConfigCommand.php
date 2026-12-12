@@ -7,10 +7,13 @@ namespace App\Command;
 use App\Application\Contact\MailAddress;
 use App\Application\Operation\OperationSwitch;
 use App\Application\Outlook\OutlookSwitch;
+use App\Application\Outlook\WeatherForecastStore;
+use App\Application\Outlook\WeatherSwitch;
 use App\Domain\Flight\OperationFreshnessPolicy;
 use App\Domain\Flight\TimetableFreshnessPolicy;
 use App\Domain\Outlook\CancellationDefinition;
 use App\Domain\Outlook\OutlookStageScale;
+use App\Domain\Outlook\WeatherCategoryScheme;
 use App\Infrastructure\Contact\MailerDsnCheck;
 use Doctrine\DBAL\Tools\DsnParser;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -53,6 +56,9 @@ final class CheckDeployConfigCommand extends Command
         private readonly OutlookSwitch $outlookSwitch,
         private readonly CancellationDefinition $cancellationDefinition,
         private readonly OutlookStageScale $outlookStageScale,
+        private readonly WeatherSwitch $weatherSwitch,
+        private readonly WeatherCategoryScheme $weatherScheme,
+        private readonly WeatherForecastStore $weatherStore,
     ) {
         parent::__construct();
     }
@@ -123,6 +129,19 @@ final class CheckDeployConfigCommand extends Command
             }
             if (!$this->outlookStageScale->isValid()) {
                 $missing[] = 'OUTLOOK_MIN_FLIGHTS / OUTLOOK_STAGE_LOW_RATE / OUTLOOK_STAGE_HIGH_RATE';
+            }
+        }
+
+        // Weather counts cannot be rebuilt, so a wrong threshold must not start them.
+        if ($this->weatherSwitch->isEnabled()) {
+            if (!$this->weatherScheme->isValid()) {
+                $missing[] = 'OUTLOOK_WEATHER_GUST_WINDY_KMH / OUTLOOK_WEATHER_GUST_STRONG_KMH / OUTLOOK_WEATHER_VISIBILITY_POOR_M';
+            }
+            if (!$this->weatherStore->isValid()) {
+                $missing[] = 'OUTLOOK_WEATHER_MAX_AGE_SECONDS';
+            }
+            if (!$this->outlookSwitch->isEnabled()) {
+                $warnings[] = 'OUTLOOK_WEATHER_ENABLED is on while OUTLOOK_ENABLED is off: nothing is counted and nothing is shown';
             }
         }
 

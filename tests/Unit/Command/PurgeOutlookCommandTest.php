@@ -42,4 +42,29 @@ final class PurgeOutlookCommandTest extends TestCase
         self::assertStringContainsString('could not be deleted', $display);
         self::assertStringNotContainsString('ZZ1001', $display);
     }
+
+    public function testSaysTheWeatherRowsAreDeletedWhenOnlyTheRewriteFailed(): void
+    {
+        $repository = $this->createStub(OutlookRepositoryInterface::class);
+        $repository->method('purgeWeather')->willThrowException(new OutlookSpaceNotReclaimed(['outlook_weather_count' => 2], new \RuntimeException('ZZ1001 テスト用の失敗')));
+        $tester = new CommandTester(new PurgeOutlookCommand(new PurgeOutlook($repository)));
+
+        self::assertSame(Command::FAILURE, $tester->execute(['--weather-only' => true]));
+
+        $display = preg_replace('/\s+/', ' ', $tester->getDisplay()) ?? '';
+        self::assertStringContainsString('2 rows deleted', $display);
+        self::assertStringNotContainsString('ZZ1001', $display);
+    }
+
+    public function testTheWeatherOptionDeletesOnlyTheWeatherCounts(): void
+    {
+        $repository = $this->createMock(OutlookRepositoryInterface::class);
+        $repository->expects(self::once())->method('purgeWeather')->willReturn(['outlook_weather_count' => 4]);
+        $repository->expects(self::never())->method('purgeAll');
+        $tester = new CommandTester(new PurgeOutlookCommand(new PurgeOutlook($repository)));
+
+        self::assertSame(Command::SUCCESS, $tester->execute(['--weather-only' => true]));
+
+        self::assertStringContainsString('4 rows deleted', preg_replace('/\s+/', ' ', $tester->getDisplay()) ?? '');
+    }
 }

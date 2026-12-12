@@ -9,6 +9,7 @@ use App\Application\UseCase\PurgeOutlook;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
@@ -24,12 +25,17 @@ final class PurgeOutlookCommand extends Command
         parent::__construct();
     }
 
+    protected function configure(): void
+    {
+        $this->addOption('weather-only', null, InputOption::VALUE_NONE, 'Deletes only the counts by weather category; the monthly counts stay');
+    }
+
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
 
         try {
-            $deleted = $this->purgeOutlook->execute();
+            $deleted = $this->purgeOutlook->execute(true === $input->getOption('weather-only'));
         } catch (OutlookSpaceNotReclaimed $e) {
             // The rows are gone: do not say they are not.
             self::listDeleted($io, $e->deletedRows);
@@ -44,7 +50,7 @@ final class PurgeOutlookCommand extends Command
         }
 
         self::listDeleted($io, $deleted);
-        $io->success('The cancellation counts are deleted.');
+        $io->success(true === $input->getOption('weather-only') ? 'The counts by weather category are deleted.' : 'The cancellation counts are deleted.');
 
         return Command::SUCCESS;
     }

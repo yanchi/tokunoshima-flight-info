@@ -6,6 +6,7 @@ namespace App\Infrastructure\Provider\Odpt;
 
 use App\Application\Port\OperationFetchFailed;
 use App\Domain\Flight\Direction;
+use App\Infrastructure\Http\BoundedRetryStrategy;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpClient\RetryableHttpClient;
@@ -42,7 +43,7 @@ final readonly class OdptOperationClient
     ) {
         $this->httpClient = new RetryableHttpClient(
             $httpClient,
-            new OdptRetryStrategy($clock, $retryDelayMs),
+            new BoundedRetryStrategy($clock, $retryDelayMs),
             self::MAX_RETRIES,
         );
     }
