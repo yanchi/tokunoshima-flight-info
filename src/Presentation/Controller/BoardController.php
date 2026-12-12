@@ -6,6 +6,7 @@ namespace App\Presentation\Controller;
 
 use App\Application\DTO\DailyFlightBoard;
 use App\Application\DTO\OperationBoardState;
+use App\Application\Outlook\OutlookVisibility;
 use App\Application\UseCase\GetDailyFlights;
 use App\Domain\Flight\Direction;
 use App\Domain\Flight\ServiceDate;
@@ -17,8 +18,10 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final class BoardController extends AbstractController
 {
-    public function __construct(private readonly GetDailyFlights $getDailyFlights)
-    {
+    public function __construct(
+        private readonly GetDailyFlights $getDailyFlights,
+        private readonly OutlookVisibility $outlookVisibility,
+    ) {
     }
 
     #[Route('/', name: 'board_today', methods: ['GET'])]
@@ -55,7 +58,7 @@ final class BoardController extends AbstractController
 
     private function renderBoard(string $template, DailyFlightBoard $board): Response
     {
-        $response = $this->render($template, ['board' => $board]);
+        $response = $this->render($template, ['board' => $board, 'outlook_enabled' => $this->outlookVisibility->isVisible()]);
         // A stored copy could bring back an expired status (FR-014).
         if (OperationBoardState::Disabled !== $board->operation->state) {
             $response->headers->set('Cache-Control', 'no-store');

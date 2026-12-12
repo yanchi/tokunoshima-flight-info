@@ -22,4 +22,7 @@
 
     {{ include('board/_board.html.twig') }}
     {{ include('board/_date_nav.html.twig') }}
+    {% if outlook_enabled|default(false) %}
+        <p class="outlook-link"><a href="{{ path('outlook') }}">過去の集計にもとづく欠航のしやすさ</a></p>
+    {% endif %}
 {% endblock %}

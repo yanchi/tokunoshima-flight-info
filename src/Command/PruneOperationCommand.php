@@ -12,7 +12,9 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 /**
  * Deletes operation status that is not of today (JST), also while the feature
- * is disabled.
+ * is disabled. The days that are over are counted for the cancellation
+ * outlook first, inside PruneFlightOperations (specs/002-cancellation-outlook);
+ * the exit code does not depend on that (FR-014).
  */
 #[AsCommand(name: 'app:operation:prune', description: 'Deletes stored operation status of past days')]
 final class PruneOperationCommand extends Command

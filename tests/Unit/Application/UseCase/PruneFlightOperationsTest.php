@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Application\UseCase;
 
+use App\Application\Outlook\CountClosedDays;
+use App\Application\Outlook\DayOutcomeCounter;
+use App\Application\Outlook\OutlookSwitch;
 use App\Application\Port\OperationStoreInterface;
 use App\Application\UseCase\PruneFlightOperations;
 use App\Domain\Flight\Direction;
 use App\Domain\Flight\ServiceDate;
+use App\Domain\Outlook\CancellationDefinition;
 use App\Infrastructure\Persistence\Operation\SqliteOperationStore;
 use App\Tests\Support\FictionalOperation;
+use App\Tests\Support\InMemoryOutlookRepository;
+use App\Tests\Support\NoCounting;
 use App\Tests\Support\PassThroughOperationLock;
 use App\Tests\Support\RecordingLogger;
 use Doctrine\DBAL\DriverManager;
@@ -26,7 +32,7 @@ final class PruneFlightOperationsTest extends TestCase
         $store = new SqliteOperationStore(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]));
         $clock = new MockClock('2026-11-16T14:59:59+00:00');
         $store->replace(FictionalOperation::snapshot(), $clock->now());
-        $prune = new PruneFlightOperations($store, new PassThroughOperationLock(), $clock, new RecordingLogger());
+        $prune = new PruneFlightOperations($store, new PassThroughOperationLock(), $clock, $logger = new RecordingLogger(), NoCounting::for($store, $clock, $logger));
         $storedDay = ServiceDate::fromString('2026-11-16');
 
         self::assertTrue($prune->execute());
@@ -44,10 +50,37 @@ final class PruneFlightOperationsTest extends TestCase
         $store->method('prune')->willThrowException(new \RuntimeException('ZZ1001 テスト用の自由記述', 8));
         $logger = new RecordingLogger();
 
-        $result = new PruneFlightOperations($store, new PassThroughOperationLock(), new MockClock(), $logger)->execute();
+        $clock = new MockClock();
+        $result = new PruneFlightOperations($store, new PassThroughOperationLock(), $clock, $logger, NoCounting::for($store, $clock, $logger))->execute();
 
         self::assertFalse($result);
         self::assertSame(['exception' => \RuntimeException::class, 'code' => 8], $logger->records[0]['context']);
+        self::assertStringNotContainsString('ZZ1001', var_export($logger->records, true));
+    }
+
+    public function testCountsUnderTheLockBeforeDeletingAndDeletesEvenWhenCountingFails(): void
+    {
+        $lock = new PassThroughOperationLock();
+        $order = [];
+        $store = $this->createStub(OperationStoreInterface::class);
+        $store->method('findClosedSnapshots')->willReturnCallback(function () use ($lock, &$order): array {
+            $order[] = $lock->held ? 'count under lock' : 'count WITHOUT lock';
+            throw new \RuntimeException('ZZ1001 テスト用の失敗', 3);
+        });
+        $store->method('prune')->willReturnCallback(function () use ($lock, &$order): int {
+            $order[] = $lock->held ? 'prune under lock' : 'prune WITHOUT lock';
+
+            return 1;
+        });
+        $clock = new MockClock('2026-11-15T15:00:02+00:00');
+        $logger = new RecordingLogger();
+        $counting = new CountClosedDays(new OutlookSwitch('1'), new CancellationDefinition('cancelled'), $store, new InMemoryOutlookRepository(), new DayOutcomeCounter(), $clock, $logger);
+
+        $result = new PruneFlightOperations($store, $lock, $clock, $logger, $counting)->execute();
+
+        self::assertTrue($result, 'A failure to count must not fail the prune.');
+        self::assertSame(['count under lock', 'prune under lock'], $order);
+        self::assertTrue($logger->has('error', 'could not be counted'));
         self::assertStringNotContainsString('ZZ1001', var_export($logger->records, true));
     }
 }

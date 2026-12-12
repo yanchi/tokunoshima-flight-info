@@ -72,11 +72,40 @@ final readonly class SqliteOperationStore implements OperationStoreInterface
             return null;
         }
 
+        return $this->hydrate($direction, $today, $row);
+    }
+
+    public function findClosedSnapshots(ServiceDate $today): array
+    {
+        if (!$this->hasTable('operation_snapshot')) {
+            return [];
+        }
+
+        $snapshots = [];
+        foreach (Direction::cases() as $direction) {
+            /** @var array{service_date: string, fetched_at: string, operations: string}|false $row */
+            $row = $this->connection->fetchAssociative(
+                'SELECT service_date, fetched_at, operations FROM operation_snapshot WHERE direction = ? AND service_date < ?',
+                [$direction->value, $today->toString()],
+            );
+            if (false !== $row) {
+                $snapshots[] = $this->hydrate($direction, ServiceDate::fromString($row['service_date']), $row);
+            }
+        }
+
+        return $snapshots;
+    }
+
+    /**
+     * @param array{fetched_at: string, operations: string} $row
+     */
+    private function hydrate(Direction $direction, ServiceDate $day, array $row): OperationSnapshot
+    {
         /** @var list<array{flightNumbers: non-empty-list<string>, origin: ?string, destination: ?string, status: ?string, scheduledTime: ?string, estimatedTime: ?string, summaryJa: ?string, textJa: ?string, generatedAt: string, validUntil: string}> $operations */
         $operations = json_decode($row['operations'], true, 512, \JSON_THROW_ON_ERROR);
 
         return new OperationSnapshot(
-            $today,
+            $day,
             $direction,
             new \DateTimeImmutable($row['fetched_at']),
             array_map(static fn (array $data): FlightOperation => new FlightOperation(

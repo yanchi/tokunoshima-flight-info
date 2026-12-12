@@ -1,0 +1,183 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\Persistence\Doctrine;
+
+use App\Application\DTO\MonthlyCount;
+use App\Application\DTO\OutlookProgress;
+use App\Application\Port\OutlookRepositoryInterface;
+use App\Application\Purge\OutlookSpaceNotReclaimed;
+use App\Domain\Flight\Direction;
+use App\Domain\Flight\ServiceDate;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Doctrine\ORM\EntityManagerInterface;
+
+/**
+ * SQL on the entities' tables: an addition is one statement per row, which
+ * an ORM flush would hide. Dates are plain Y-m-d strings (JST days).
+ */
+final readonly class DoctrineOutlookRepository implements OutlookRepositoryInterface
+{
+    private const COUNT_TABLE = 'outlook_monthly_count';
+    private const STATE_TABLE = 'outlook_state';
+
+    public function __construct(private EntityManagerInterface $entityManager)
+    {
+    }
+
+    public function addDay(ServiceDate $day, array $outcomes): bool
+    {
+        $yearMonth = substr($day->toString(), 0, 7);
+
+        return $this->connection()->transactional(static function (Connection $connection) use ($day, $outcomes, $yearMonth): bool {
+            $state = $connection->fetchAssociative('SELECT last_counted_date, started_on FROM '.self::STATE_TABLE.' WHERE id = 1');
+            $last = \is_array($state) && \is_string($state['last_counted_date']) ? $state['last_counted_date'] : null;
+            // Never twice, and never a day that is older than the last one.
+            if (null !== $last && $day->toString() <= $last) {
+                return false;
+            }
+
+            foreach ($outcomes as $outcome) {
+                $existing = $connection->fetchAssociative(
+                    'SELECT scheduled_flights, cancelled_flights, counted_days FROM '.self::COUNT_TABLE.' WHERE year_month = ? AND direction = ?',
+                    [$yearMonth, $outcome->direction->value],
+                );
+                if (false === $existing) {
+                    $connection->insert(self::COUNT_TABLE, [
+                        'year_month' => $yearMonth,
+                        'direction' => $outcome->direction->value,
+                        'scheduled_flights' => $outcome->scheduledFlights,
+                        'cancelled_flights' => $outcome->cancelledFlights,
+                        'counted_days' => 1,
+                    ]);
+                    continue;
+                }
+                $connection->update(self::COUNT_TABLE, [
+                    'scheduled_flights' => self::int($existing['scheduled_flights']) + $outcome->scheduledFlights,
+                    'cancelled_flights' => self::int($existing['cancelled_flights']) + $outcome->cancelledFlights,
+                    'counted_days' => self::int($existing['counted_days']) + 1,
+                ], ['year_month' => $yearMonth, 'direction' => $outcome->direction->value]);
+            }
+
+            if (false === $state) {
+                $connection->insert(self::STATE_TABLE, ['id' => 1, 'last_counted_date' => $day->toString(), 'started_on' => $day->toString()]);
+            } else {
+                $connection->update(self::STATE_TABLE, [
+                    'last_counted_date' => $day->toString(),
+                    'started_on' => \is_string($state['started_on']) ? $state['started_on'] : $day->toString(),
+                ], ['id' => 1]);
+            }
+
+            return true;
+        });
+    }
+
+    public function progress(): OutlookProgress
+    {
+        $row = $this->connection()->fetchAssociative('SELECT last_counted_date, started_on FROM '.self::STATE_TABLE.' WHERE id = 1');
+        if (false === $row) {
+            return new OutlookProgress(null, null);
+        }
+
+        return new OutlookProgress(
+            \is_string($row['last_counted_date']) ? ServiceDate::fromString($row['last_counted_date']) : null,
+            \is_string($row['started_on']) ? ServiceDate::fromString($row['started_on']) : null,
+        );
+    }
+
+    public function monthlyCounts(): array
+    {
+        $rows = $this->connection()->fetchAllAssociative('SELECT year_month, direction, scheduled_flights, cancelled_flights, counted_days FROM '.self::COUNT_TABLE.' ORDER BY year_month, direction');
+
+        return array_map(static fn (array $row): MonthlyCount => new MonthlyCount(
+            (int) substr(self::string($row['year_month']), 0, 4),
+            (int) substr(self::string($row['year_month']), 5, 2),
+            Direction::from(self::string($row['direction'])),
+            self::int($row['scheduled_flights']),
+            self::int($row['cancelled_flights']),
+            self::int($row['counted_days']),
+        ), $rows);
+    }
+
+    public function purgeAll(): array
+    {
+        $connection = $this->connection();
+        // Inside an outer transaction the deletion would not be committed
+        // here, and VACUUM would fail after reporting the rows deleted.
+        if ($connection->isTransactionActive()) {
+            throw new \LogicException('The purge must not run inside a transaction.');
+        }
+
+        $deleted = $connection->transactional(static function (Connection $connection): array {
+            $deleted = [];
+            foreach ([self::COUNT_TABLE, self::STATE_TABLE] as $table) {
+                $deleted[$table] = (int) $connection->executeStatement('DELETE FROM '.$table);
+            }
+
+            return $deleted;
+        });
+
+        // DELETE leaves the bytes of the rows in the file's free pages. The
+        // rows are gone either way, so a failure here is reported as such and
+        // the purge is run again (specs/002 FR-009). Only SQLite is rewritten
+        // (the project's database, CLAUDE.md §3); another database is left as
+        // it is, and a move to one needs its own way to reclaim the space.
+        if ($connection->getDatabasePlatform() instanceof SQLitePlatform) {
+            try {
+                $this->rewriteSqliteFile($connection);
+            } catch (\Throwable $e) {
+                throw new OutlookSpaceNotReclaimed($deleted, $e);
+            }
+        }
+
+        return $deleted;
+    }
+
+    /**
+     * The same rewrite as DoctrineTimetableDataPurger: VACUUM, and in WAL mode
+     * a checkpoint that moves the pages back and empties the -wal file.
+     */
+    private function rewriteSqliteFile(Connection $connection): void
+    {
+        $connection->executeStatement('VACUUM');
+        $journalMode = $connection->fetchOne('PRAGMA journal_mode');
+        if (!\is_string($journalMode)) {
+            throw new \RuntimeException('The journal mode could not be read.');
+        }
+        if ('wal' !== strtolower($journalMode)) {
+            return;
+        }
+        $checkpoint = $connection->fetchNumeric('PRAGMA wal_checkpoint(TRUNCATE)');
+        if (false === $checkpoint || !\in_array($checkpoint[0] ?? null, [0, '0'], true)) {
+            throw new \RuntimeException('The WAL checkpoint did not complete.');
+        }
+    }
+
+    /**
+     * The driver returns numbers as int or numeric string, by platform.
+     */
+    private static function int(mixed $value): int
+    {
+        if (\is_int($value) || (\is_string($value) && is_numeric($value))) {
+            return (int) $value;
+        }
+
+        throw new \UnexpectedValueException('A stored count is not a number.');
+    }
+
+    private static function string(mixed $value): string
+    {
+        if (\is_string($value)) {
+            return $value;
+        }
+
+        throw new \UnexpectedValueException('A stored value is not a string.');
+    }
+
+    private function connection(): Connection
+    {
+        return $this->entityManager->getConnection();
+    }
+}

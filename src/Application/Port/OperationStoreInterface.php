@@ -29,6 +29,15 @@ interface OperationStoreInterface
     public function find(Direction $direction, ServiceDate $today): ?OperationSnapshot;
 
     /**
+     * The last stored snapshot of each direction when it is of a day before
+     * the given one. Reads only; the counting of past days (specs/002) calls
+     * it before the prune deletes them.
+     *
+     * @return list<OperationSnapshot>
+     */
+    public function findClosedSnapshots(ServiceDate $today): array;
+
+    /**
      * How many flights of each alerting status the operator was already told
      * about for the direction on the given day (FR-028). Empty for another day.
      *

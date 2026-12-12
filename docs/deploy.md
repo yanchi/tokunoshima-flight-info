@@ -183,6 +183,31 @@ VPS の cron から、起動中のコンテナの中で実行する：
 
 止める前に開かれた画面には、その有効期限まで（長くて約7分）、状況が残る（画面の処理が動かない端末では、再読み込みまで残る）。
 
+### 欠航のしやすさ（過去の集計）の有効化と停止（`specs/002-cancellation-outlook/`）
+
+既定は無効。**検証記録 §11.6 のとおり、ODPT の許諾は未確認のまま運営者が進めると決めた機能**で、有効にする前に `specs/002-cancellation-outlook/tasks.md` T034 の確認を済ませ、検証記録 §10 に有効化を記録する。
+
+設定（`.env.production`。どれも未設定なら無効）：
+
+| 名前 | 内容 |
+| --- | --- |
+| `OUTLOOK_ENABLED` | ちょうど `1` のときだけ、数えて `/outlook` を表示する |
+| `OUTLOOK_CANCELLED_STATUSES` | 欠航と数える状態の値（`OperationStatus` の値、カンマ区切り）。空のときは何も数えない。欠航の状態値を観測して決める前に入れない |
+| `OUTLOOK_MIN_FLIGHTS` | 表示する最小の予定便数（既定 200） |
+| `OUTLOOK_STAGE_LOW_RATE` / `OUTLOOK_STAGE_HIGH_RATE` | 3 段階の境目（既定 0.02 / 0.05 は仮の値。運営者の承認まで有効にしない） |
+
+- cron の行は足さない。既存の `app:operation:prune`（10 分ごと）が、当日を過ぎた運航情報を消す直前に、過ぎた日を数える。数える処理が失敗しても削除は実行される。
+- 数える処理は、削除（`PruneFlightOperations`）の中にある。`app:operation:prune` と `app:operation:sync` のどちらが先に日付の切り替わりの削除を行っても、消す前に数える。
+- **日付が変わった直後に、sync も prune も実行されない（`flock -n` で飛ぶ、コンテナの停止など）と、前日分は数えられない可能性がある**（`research.md` R-1）。次に動いた sync が新しい日のスナップショットを保存すると、前日分は残らない。飛んだ日は数えない（取り戻せない）。コンテナを作り直して tmpfs が消えた日も同じ。
+- 画面には終わった月だけが出る（FR-006a）。月の最終日を数え終えてから、その月が足される。有効にした最初の月は、その月が終わるまで、画面に集計が出ない。
+- 同じ sync の実行が日付をまたぐ（23:58 に始まって、再試行で 00:00 を過ぎる）と、取得の開始時刻から運航日が翌日になり、前日の行が置き換わって、前日分は数えられない（00:00 の prune が先にロックを取った場合だけ救われる）。001 を変えない方針（`research.md` R-1）なので受け入れている。
+- デプロイ前の `app:check-deploy-config` は、`OUTLOOK_ENABLED=1` で、欠航の定義が空、または境目と下限（`OUTLOOK_MIN_FLIGHTS`）が不正のとき失敗する。`OPERATION_STATUS_ENABLED` が有効でないときは、警告を出すだけで失敗にしない（起動時にも実行され、失敗するとコンテナが終了して時刻表まで止まる。上の「運航情報の表示をすぐに止める」は `OPERATION_STATUS_ENABLED` だけを空にするので、その手順では、運航状況の表示が止まり、`/outlook` も 404 になる。時刻表は表示され続ける）。
+- `/outlook` と `/` のリンクは、`OUTLOOK_ENABLED=1` で、かつ欠航の定義（`OUTLOOK_CANCELLED_STATUSES`）が空でなく、かつ運航状況（`OPERATION_STATUS_ENABLED=1`）が有効で、かつ境目と下限（`OUTLOOK_MIN_FLIGHTS`）が正しいときだけ出る。運航状況を止める（「運航情報の表示をすぐに止める」）と、`/outlook` も 404 になる。数える処理は `OUTLOOK_ENABLED` と欠航の定義だけで動く。
+- 状態の確認：`dc exec -u www-data app php bin/console app:outlook:status`（有効・無効、最後に数えた日、月ごとの数えた日数・予定便数・欠航便数。便名・状態・日ごとの結果は出ない）。数えられたかは、この「最後に数えた日」が日付の切り替わりの後に進んだことと、ログ（`operation_sync` チャンネル）の `Finished days counted` で確かめる（数えなかった理由の種類も出る：`no_flights`、`fetch_stopped_early` など）。失敗は `Finished days could not be counted`（例外のクラスとコードだけ）。
+- 止める：`.env.production` の `OUTLOOK_ENABLED` を空にして `dc up -d`（`restart` では変わらない）。`/outlook` が 404 になり、`/` のリンクが消え、数えなくなる。
+- 保存した集計を消す：`dc exec -u www-data app php bin/console app:outlook:purge`（停止中でも実行できる。何度実行してもよい。失敗したら再実行する（行は消えていて、ファイルの書き直しだけが失敗したときも失敗で終わる。ほかの接続が DB を読んでいる間は、書き直しが待たされて失敗することがある）。SQLite のファイルは `VACUUM` で書き直すので、消した行のバイトは残らない）。
+- **`backups/` の集計は消えない。** 集計は時刻表と同じ DB（`tkn.db`）にあるので、リリース手順で取るバックアップ（`backups/`、コンテナ内の `/tmp/tkn-backup.db`）に入る。ODPT から指摘を受けて消すときは、`app:outlook:purge` の後に、集計を含む古いバックアップも消す（バックアップに含めてよいかは U-B。有効にする前に運営者が決める。`tasks.md` T034）。許諾が終わるときの一括削除（`app:timetable:purge --confirm`）も、この集計を消す。
+
 ### 運航状況の通知メール（仕様 FR-028）
 
 運航状況に、欠航・翌日に運航・時刻未定・到着地変更・画面に出せない値が出たとき、運営者にメールで通知する（2026-12-09 運営者決定）。
@@ -233,7 +258,7 @@ VPS の cron から、起動中のコンテナの中で実行する：
 
    上を手元の `summary.php` に保存し（リポジトリには入れない）、`ssh <VPS> 'cd /opt/tokunoshima-flight-info && docker compose -f compose.prod.yml --env-file .env.production exec -T -u www-data app php' < summary.php` で実行する（`< /dev/stdin` の取り合いを避けるため、`ssh` の標準入力にファイルを渡す）。終わったら `summary.php` を消す。読み取りだけで、DB は変えない。
 3. 見るもの：欠航の便の状態値（`Cancelled` のはず。ほかの値なら、状態の対応表にない値の扱い）、状態値と画面の表示が合っているか、理由が入る項目（自由記述・要約の有無）。全便欠航なら、応答が空になるか（U-2）。
-4. 食い違い（欠航なのに「欠航」と出ない、定刻と読める表示が出る）があれば、上の「運航情報の表示をすぐに止める」で止める（FR-025）。
+4. 食い違い（欠航なのに「欠航」と出ない、定刻と読める表示が出る）があれば、上の「運航情報の表示をすぐに止める」で止める（FR-025）。欠航のしやすさが有効なら、`OUTLOOK_ENABLED` も空にし、欠航の定義（`OUTLOOK_CANCELLED_STATUSES`）を見直す。誤った定義で数えた日があれば（今月分を含む。月が終わると表示に加わる）、`app:outlook:purge` で集計を全部消す（月ごとには消せない。正しい月も消える。運航状況を止めても、すでに数えた値は残る）。見直した後にもう一度有効にするときは、`tasks.md` の T034 をやり直す。
 5. 要点（状態値、項目の有無、件数、画面の文言との一致）を `docs/data-source-verification.md` に書き、U-1（と分かれば U-2・U-3）を更新する。生データは保存しない。便名は書かない。日付が変わる前に確認を終える。
 
 ## 時刻表の自動公開を有効にする

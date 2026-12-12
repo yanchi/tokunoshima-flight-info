@@ -47,6 +47,19 @@ php bin/console app:operation:prune   # 翌日に実行して、前日分を消�
 
 保存先は `var/operation/`（時刻表の DB とは別のファイル）。取得した内容はコミットしない。生の応答を別に保存した場合も、翌日に削除する。仕様は `specs/001-flight-operation-status/`。
 
+### 欠航のしやすさ（過去の集計）を手元で確かめる
+
+既定は無効。`.env.local` に `OUTLOOK_ENABLED=1` と `OUTLOOK_CANCELLED_STATUSES=cancelled`（欠航と数える状態の値。テスト用の例で、本番には、欠航の状態値を観測して記録した後（`specs/002-cancellation-outlook/tasks.md` T034）にだけ設定する）を書くと、`app:operation:prune` が、過ぎた日の運航情報（`var/operation/`）を消す直前に、方向ごとの予定便数と欠航便数だけを月ごとに数える。
+
+```sh
+php bin/console app:operation:prune   # 過ぎた日を数えてから、運航情報を消す
+php bin/console app:outlook:status    # 数えた日・月ごとの便数（便名や日ごとの結果は出ない）
+php -S 127.0.0.1:8000 -t public       # /outlook に表示される（終わった月だけ）
+php bin/console app:outlook:purge     # 保存した集計を全部消す
+```
+
+手元には過ぎた日の運航情報がないので、自動テスト（`php bin/phpunit`）の架空のスナップショットで確かめる。仕様は `specs/002-cancellation-outlook/`（手順は `quickstart.md`）。許諾は未確認（検証記録 §11.6）。
+
 ## 開発コマンド
 
 ```sh

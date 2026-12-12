@@ -17,7 +17,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 /**
  * Run by hand by the operator when the ODPT licence ends, after stopping the
  * sync (docs/data-source-verification.md §2 「許諾終了時の削除」). Deletes the
- * timetable, the fetch records, every gate row and the operation status.
+ * timetable, the fetch records, every gate row, the operation status and
+ * the cancellation counts (app:outlook:purge deletes only the last).
  * Needs --confirm and never
  * asks interactively. What it did is printed here; nothing goes to the sync log.
  */
