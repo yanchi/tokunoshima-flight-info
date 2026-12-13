@@ -216,8 +216,8 @@ VPS の cron から、起動中のコンテナの中で実行する：
 | 名前 | 内容 |
 | --- | --- |
 | `OUTLOOK_WEATHER_ENABLED` | ちょうど `1` のときだけ、天気を集計し、`/outlook` に日ごとの目安を出す |
-| `OUTLOOK_WEATHER_GUST_WINDY_KMH` / `OUTLOOK_WEATHER_GUST_STRONG_KMH` | 最大瞬間風速（km/h）の `windy`・`strong` の境目（既定 40 / 55。**仮の値**） |
-| `OUTLOOK_WEATHER_VISIBILITY_POOR_M` | 最小視程（m）の `poor` の境目（既定 5000。**仮の値**） |
+| `OUTLOOK_WEATHER_GUST_WINDY_KMH` / `OUTLOOK_WEATHER_GUST_STRONG_KMH` | 最大瞬間風速（km/h）の `windy`・`strong` の境目（既定 45 / 65。2026-12-13 承認、検証記録 §11.10） |
+| `OUTLOOK_WEATHER_VISIBILITY_POOR_M` | 最小視程（m）の `poor` の境目（既定 3000。2026-12-13 承認、検証記録 §11.10） |
 | `OUTLOOK_WEATHER_MAX_AGE_SECONDS` | 取得した区分を画面に出してよい時間（秒。既定 43200、上限 86400）。cron の間隔より長くする |
 
 - **境目は、運営者が承認してから `OUTLOOK_WEATHER_ENABLED=1` にする。** 集め始めた後に境目を変えると、区分の集計は 0 から数え直しになる（古い境目の行は残るが使わない。削除は不要。元に戻すとまた使う）。

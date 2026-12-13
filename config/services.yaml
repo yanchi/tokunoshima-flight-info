@@ -36,11 +36,11 @@ parameters:
     env(OUTLOOK_STAGE_HIGH_RATE): '0.05'
     env(OUTLOOK_STALE_AFTER_DAYS): '7'
     # Weather (specs/003-weather-outlook). Off unless OUTLOOK_WEATHER_ENABLED is
-    # exactly '1'. The thresholds are provisional until the operator approves them.
+    # exactly '1'. Thresholds: docs/data-source-verification.md §11.10.
     env(OUTLOOK_WEATHER_ENABLED): ''
-    env(OUTLOOK_WEATHER_GUST_WINDY_KMH): '40'
-    env(OUTLOOK_WEATHER_GUST_STRONG_KMH): '55'
-    env(OUTLOOK_WEATHER_VISIBILITY_POOR_M): '5000'
+    env(OUTLOOK_WEATHER_GUST_WINDY_KMH): '45'
+    env(OUTLOOK_WEATHER_GUST_STRONG_KMH): '65'
+    env(OUTLOOK_WEATHER_VISIBILITY_POOR_M): '3000'
     env(OUTLOOK_WEATHER_MAX_AGE_SECONDS): '43200'
     env(OPERATION_MAX_AGE_SECONDS): '420'
     env(OPERATION_FUTURE_TOLERANCE_SECONDS): '60'

@@ -6,9 +6,9 @@ namespace App\Domain\Outlook;
 
 /**
  * Turns the strongest gust and the lowest visibility of the operating hours
- * of a day into a category. The thresholds are provisional values that the
- * operator approves. The stored counts carry their fingerprint, so changing
- * them never mixes two meanings, but the new ones start counting from zero.
+ * of a day into a category. The thresholds are the operator's choice
+ * (docs/data-source-verification.md §11.10). The stored counts carry their
+ * fingerprint, so changing them never mixes two meanings, but the new ones start counting from zero.
  *
  * The settings arrive as raw environment strings. Invalid ones never throw:
  * nothing is classified then.
