@@ -6,7 +6,7 @@ namespace App\Domain\Outlook;
 
 /**
  * How strong the wind of a day was, by its strongest gust. The bands are the
- * operator's (provisional) values, see WeatherCategoryScheme.
+ * operator's values, see WeatherCategoryScheme.
  */
 enum WindBand: string
 {
