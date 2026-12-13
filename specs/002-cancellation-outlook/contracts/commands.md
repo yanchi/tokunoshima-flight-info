@@ -25,4 +25,4 @@
 | `OUTLOOK_ENABLED` | 空（無効） | ちょうど `1` のときだけ、数えて表示する。**検証記録に有効化を記録するまで設定しない** |
 | `OUTLOOK_CANCELLED_STATUSES` | 空 | 欠航と数える状態の値（`OperationStatus` の値をカンマ区切り）。U-1 の観測後に入れる。空のときは数えない |
 | `OUTLOOK_MIN_FLIGHTS` | 200 | 表示する最小の予定便数（暦の月 × 方向。年をまたいだ合計） |
-| `OUTLOOK_STAGE_LOW_RATE` / `OUTLOOK_STAGE_HIGH_RATE` | 仮の値。運営者が承認するまで有効にしない | 段階の境目（欠航便数 ÷ 予定便数）。U-H |
+| `OUTLOOK_STAGE_LOW_RATE` / `OUTLOOK_STAGE_HIGH_RATE` | 0.02 / 0.05（2026-12-13 承認。実測の根拠はない） | 段階の境目（欠航便数 ÷ 予定便数）。U-H |

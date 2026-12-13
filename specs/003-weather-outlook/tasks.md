@@ -8,4 +8,4 @@
 - [X] T006 表示：`GetWeatherOutlook`（保持した区分を読むだけ。終わった月の分だけを使う。7 日）、`/outlook` の節（取得時刻、注意書き、出典）、`/about`・`/sources` の文言。`GetWeatherOutlookTest`・`OutlookPageTest`
 - [X] T007 設定：`OUTLOOK_WEATHER_*`（`.env`・`.env.test`・`compose.prod.yml`・`phpunit.dist.xml`）。`app:check-deploy-config` の検証。`CheckDeployConfigCommandTest`
 - [X] T008 文書：検証記録 §11.7（§11.5・§11.6 に注）、001 FR-020・021・022 の改訂、002 の FR-012・U-C・U-D、`docs/deploy.md`、README
-- [ ] T009 **有効にする前の確認（運営者）**：境目と運航時間（U-J）の承認。002 の T034が済んでいること。`OUTLOOK_WEATHER_ENABLED=1` を設定し、cron に `app:outlook:weather-refresh` を足す日時を、検証記録 §10 に記録する
+- [X] T009 **有効にする前の確認（運営者）**：境目と運航時間（U-J）の承認。002 の T034が済んでいること。`OUTLOOK_WEATHER_ENABLED=1` を設定し、cron に `app:outlook:weather-refresh` を足す日時を、検証記録 §10 に記録する（2026-12-13 13:30 に有効化。002 T034 の集計の確認より前に、運営者の指示で実施。検証記録 §10）
