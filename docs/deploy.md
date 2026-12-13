@@ -208,6 +208,31 @@ VPS の cron から、起動中のコンテナの中で実行する：
 - 保存した集計を消す：`dc exec -u www-data app php bin/console app:outlook:purge`（停止中でも実行できる。何度実行してもよい。失敗したら再実行する（行は消えていて、ファイルの書き直しだけが失敗したときも失敗で終わる。ほかの接続が DB を読んでいる間は、書き直しが待たされて失敗することがある）。SQLite のファイルは `VACUUM` で書き直すので、消した行のバイトは残らない）。
 - **`backups/` の集計は消えない。** 集計は時刻表と同じ DB（`tkn.db`）にあるので、リリース手順で取るバックアップ（`backups/`、コンテナ内の `/tmp/tkn-backup.db`）に入る。ODPT から指摘を受けて消すときは、`app:outlook:purge` の後に、集計を含む古いバックアップも消す（バックアップに含めてよいかは U-B。有効にする前に運営者が決める。`tasks.md` T034）。許諾が終わるときの一括削除（`app:timetable:purge --confirm`）も、この集計を消す。
 
+#### 天気を使った、今日から 7 日先の目安（`specs/003-weather-outlook/`）
+
+既定は無効。**欠航のしやすさ（上）が有効なときだけ**使える。気象業務法 第17条は未確認のまま、運営者が受け入れた（検証記録 §11.7）。
+
+| 名前 | 内容 |
+| --- | --- |
+| `OUTLOOK_WEATHER_ENABLED` | ちょうど `1` のときだけ、天気を集計し、`/outlook` に日ごとの目安を出す |
+| `OUTLOOK_WEATHER_GUST_WINDY_KMH` / `OUTLOOK_WEATHER_GUST_STRONG_KMH` | 最大瞬間風速（km/h）の `windy`・`strong` の境目（既定 40 / 55。**仮の値**） |
+| `OUTLOOK_WEATHER_VISIBILITY_POOR_M` | 最小視程（m）の `poor` の境目（既定 5000。**仮の値**） |
+| `OUTLOOK_WEATHER_MAX_AGE_SECONDS` | 取得した区分を画面に出してよい時間（秒。既定 43200、上限 86400）。cron の間隔より長くする |
+
+- **境目は、運営者が承認してから `OUTLOOK_WEATHER_ENABLED=1` にする。** 集め始めた後に境目を変えると、区分の集計は 0 から数え直しになる（古い境目の行は残るが使わない。削除は不要。元に戻すとまた使う）。
+- 天気は Open-Meteo.com（CC BY 4.0）から取る。呼び出しは、cron の予報の取得が 3 時間ごとに 1 回（1 日 8 回）、過去の天気が日付の切り替わりの直後に 1 回。無料枠（1 日 10,000 件）には十分収まる。広告や課金を足すと、無料では使えない。
+- **cron を足す**（`OUTLOOK_WEATHER_ENABLED=1` にした後）：予報を取って、区分にして保持する（`OUTLOOK_WEATHER_MAX_AGE_SECONDS`）。画面は保持した区分を読むだけで、表示のときに取得元へ要求しない。
+
+  ```cron
+  10 */3 * * * cd /opt/tokunoshima-flight-info && flock -n /tmp/tkn-weather.lock docker compose -f compose.prod.yml --env-file .env.production exec -T -u www-data app php bin/console app:outlook:weather-refresh 2>&1 | logger -t tkn-weather-refresh
+  ```
+
+  コンテナを作り直すと、保持した区分は消える。次の cron まで（最長 3 時間）、`/outlook` の日ごとの欄は「今は天気の情報がないため、日ごとの目安を表示できません。」になる。デプロイの直後に、同じコマンドを手で 1 回実行すると、すぐ戻る。失敗しても、前に保持した分は、保持時間が過ぎるまで残る。
+- 取得に失敗しても、ほかの表示と削除は止まらない。ログ（`operation_sync`）には、例外のクラスと固定の理由だけが出る（応答の中身は出ない）。保持した区分がなくなると、`/outlook` には「今は天気の情報がないため、日ごとの目安を表示できません。」と出る。過ぎた日の天気が取れなかった日は、取り直さず、区分なしで数える。
+- 有効にした日から数え始めるので、目安が出るまで（区分の予定便数が `OUTLOOK_MIN_FLIGHTS` に届くまで）は、「集計がまだ足りません」と出る。
+- 止める：`OUTLOOK_WEATHER_ENABLED` を空にして `dc up -d`、cron の `app:outlook:weather-refresh` を外す。ためた区分の集計だけを消すときは `app:outlook:purge --weather-only`（月ごとの集計は残る）。すべて消すときは `app:outlook:purge`。`backups/` に残った集計は、手で消す。
+- 区分の集計は月ごとに持ち、表示には終わった月の分だけを使う（毎日の差分から、その日の欠航が分からないようにするため。002 FR-006a）。このため、有効にしてから最初の月が終わるまで、日ごとの欄は「集計がまだ足りません」のままになる。
+
 ### 運航状況の通知メール（仕様 FR-028）
 
 運航状況に、欠航・翌日に運航・時刻未定・到着地変更・画面に出せない値が出たとき、運営者にメールで通知する（2026-12-09 運営者決定）。

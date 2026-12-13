@@ -36,3 +36,8 @@ build/
 /docs/evidence/**
 # The index has no keys or response bodies; see docs/evidence/README.md.
 !/docs/evidence/README.md
+
+# Codex（使わない方針）
+/AGENTS.md
+/.agents/
+/.codex/

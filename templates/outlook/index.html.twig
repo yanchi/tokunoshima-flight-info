@@ -12,23 +12,75 @@
     <h1>過去の集計にもとづく欠航のしやすさ</h1>
 
     <section class="info-section" aria-labelledby="outlook-notes">
-        <h2 id="outlook-notes">この表の見かた</h2>
+        <h2 id="outlook-notes">このページの見かた</h2>
         <ul>
-            <li>過去の集計にもとづく予報（目安）です。確定した運航状況ではありません。その日の運航を約束するものではありません。</li>
+            <li>過去の集計にもとづく目安です。確定した運航状況ではありません。その日の運航を約束するものではありません。</li>
             <li>{{ include('_official_status_sentence.html.twig')|trim }}</li>
             <li>欠航には天気以外の理由も含みます。路線による差は反映していません。</li>
             <li>応答が得られなかった日は数えていません。欠航の多い日ほど数えられないことがあり、実際より欠航が少なく表示されることがあります。</li>
-            <li>月の最後の日まで数え終えてから、その月を集計に加えます。今月の分はまだ含まれません。</li>
             <li>集計の元は、運航状況（出発・到着の情報）です。</li>
-            <li>集計は月ごと、出発・到着ごとの便数だけで、特定の日や便の記録ではありません。</li>
+            <li>集計は便数だけで、特定の日や便の記録ではありません。</li>
         </ul>
         {% if view.startedOn %}
             <p>集計の開始：{{ view.startedOn.toDateTime|date('Y年n月j日') }}{% if view.latestYear is not null %}　{{ view.latestYear }}年{{ view.latestMonth }}月分までを集計{% endif %}</p>
         {% endif %}
     </section>
 
+    {% if weather is not null %}
+        <section class="info-section" aria-labelledby="outlook-days">
+            <h2 id="outlook-days">今日を含む 7 日間の目安</h2>
+            <ul>
+                <li>天気の予報を、過去に同じような天気だった日の欠航の実績に当てはめた目安です。天気そのものは、ここには出しません。</li>
+                <li>確定した運航状況ではありません。先の日ほど、目安は外れやすくなります。</li>
+                <li>使っているのは徳之島付近の天気だけで（空港での観測値ではなく、計算で求めた値です）、相手の空港の天気は使っていません。</li>
+                <li>実績は、終わった月の分だけを使います。今月の分は含みません。</li>
+                <li>欠航には天気以外の理由も含みます。応答が得られなかった日は数えていないので、欠航の多い日ほど数えられず、実際より少なく出ることがあります。</li>
+                <li>今日の実際の運航状況は、<a href="{{ path('board_today') }}">本日の発着便</a>で確かめてください。</li>
+            </ul>
+            {% if not weather.available %}
+                <p>今は天気の情報がないため、日ごとの目安を表示できません。</p>
+            {% else %}
+                <div class="table-wrap">
+                    <table class="info-table">
+                        <caption>日ごとの欠航のしやすさの目安（出発・到着）</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">日</th>
+                                <th scope="col">出発</th>
+                                <th scope="col">到着</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% set weekdays = ['日', '月', '火', '水', '木', '金', '土'] %}
+                            {% for day in weather.days %}
+                                <tr>
+                                    <th scope="row">{{ day.day.toDateTime|date('n月j日') }}（{{ weekdays[day.day.toDateTime|date('w')] }}）</th>
+                                    {% for stage in [day.departure, day.arrival] %}
+                                        <td>
+                                            {% if stage is null %}
+                                                集計がまだ足りません
+                                            {% else %}
+                                                <span class="outlook-stage"><span aria-hidden="true">{{ stage_icons[stage.value] }}</span> {{ stage_labels[stage.value] }}</span>
+                                            {% endif %}
+                                        </td>
+                                    {% endfor %}
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if weather.days|length < 7 %}
+                    <p>天気の情報がない日は、表示していません。</p>
+                {% endif %}
+                <p><small>天気の取得：{{ weather.fetchedAt|date('n月j日 H:i') }}。その天気の日の予定便数が、出発・到着それぞれ {{ weather.minFlights }} 便に集まるまでは、目安を出しません。天気の集計は、この機能を有効にした日から数え始めています。</small></p>
+            {% endif %}
+            <p><small><a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>（<a href="https://creativecommons.org/licenses/by/4.0/deed.ja">CC BY 4.0</a>。本サイトで区分に変換して使用）</small></p>
+        </section>
+    {% endif %}
+
     <section class="info-section" aria-labelledby="outlook-table">
         <h2 id="outlook-table">月ごとの目安</h2>
+        <p>月の最後の日まで数え終えてから、その月を集計に加えます。今月の分はまだ含まれません。</p>
         {% if view.months is empty %}
             <p>集計がまだありません。</p>
         {% else %}

@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Persistence\Doctrine;
 
+use App\Application\DTO\DayCategory;
 use App\Application\DTO\MonthlyCount;
 use App\Application\DTO\OutlookProgress;
+use App\Application\DTO\WeatherCount;
 use App\Application\Port\OutlookRepositoryInterface;
 use App\Application\Purge\OutlookSpaceNotReclaimed;
 use App\Domain\Flight\Direction;
 use App\Domain\Flight\ServiceDate;
+use App\Domain\Outlook\WeatherCategory;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\ORM\EntityManagerInterface;
@@ -22,16 +25,17 @@ final readonly class DoctrineOutlookRepository implements OutlookRepositoryInter
 {
     private const COUNT_TABLE = 'outlook_monthly_count';
     private const STATE_TABLE = 'outlook_state';
+    private const WEATHER_TABLE = 'outlook_weather_count';
 
     public function __construct(private EntityManagerInterface $entityManager)
     {
     }
 
-    public function addDay(ServiceDate $day, array $outcomes): bool
+    public function addDay(ServiceDate $day, array $outcomes, ?DayCategory $weather = null): bool
     {
         $yearMonth = substr($day->toString(), 0, 7);
 
-        return $this->connection()->transactional(static function (Connection $connection) use ($day, $outcomes, $yearMonth): bool {
+        return $this->connection()->transactional(static function (Connection $connection) use ($day, $outcomes, $yearMonth, $weather): bool {
             $state = $connection->fetchAssociative('SELECT last_counted_date, started_on FROM '.self::STATE_TABLE.' WHERE id = 1');
             $last = \is_array($state) && \is_string($state['last_counted_date']) ? $state['last_counted_date'] : null;
             // Never twice, and never a day that is older than the last one.
@@ -61,6 +65,32 @@ final readonly class DoctrineOutlookRepository implements OutlookRepositoryInter
                 ], ['year_month' => $yearMonth, 'direction' => $outcome->direction->value]);
             }
 
+            if (null !== $weather) {
+                foreach ($outcomes as $outcome) {
+                    $existing = $connection->fetchAssociative(
+                        'SELECT scheduled_flights, cancelled_flights, counted_days FROM '.self::WEATHER_TABLE.' WHERE scheme = ? AND year_month = ? AND category = ? AND direction = ?',
+                        [$weather->scheme, $yearMonth, $weather->category->key(), $outcome->direction->value],
+                    );
+                    if (false === $existing) {
+                        $connection->insert(self::WEATHER_TABLE, [
+                            'scheme' => $weather->scheme,
+                            'year_month' => $yearMonth,
+                            'category' => $weather->category->key(),
+                            'direction' => $outcome->direction->value,
+                            'scheduled_flights' => $outcome->scheduledFlights,
+                            'cancelled_flights' => $outcome->cancelledFlights,
+                            'counted_days' => 1,
+                        ]);
+                        continue;
+                    }
+                    $connection->update(self::WEATHER_TABLE, [
+                        'scheduled_flights' => self::int($existing['scheduled_flights']) + $outcome->scheduledFlights,
+                        'cancelled_flights' => self::int($existing['cancelled_flights']) + $outcome->cancelledFlights,
+                        'counted_days' => self::int($existing['counted_days']) + 1,
+                    ], ['scheme' => $weather->scheme, 'year_month' => $yearMonth, 'category' => $weather->category->key(), 'direction' => $outcome->direction->value]);
+                }
+            }
+
             if (false === $state) {
                 $connection->insert(self::STATE_TABLE, ['id' => 1, 'last_counted_date' => $day->toString(), 'started_on' => $day->toString()]);
             } else {
@@ -87,6 +117,20 @@ final readonly class DoctrineOutlookRepository implements OutlookRepositoryInter
         );
     }
 
+    public function weatherCounts(string $scheme): array
+    {
+        $counts = [];
+        foreach ($this->connection()->fetchAllAssociative('SELECT year_month, category, direction, scheduled_flights, cancelled_flights, counted_days FROM '.self::WEATHER_TABLE.' WHERE scheme = ? ORDER BY year_month, category, direction', [$scheme]) as $row) {
+            $category = WeatherCategory::fromKey(self::string($row['category']));
+            if (null === $category) {
+                continue;
+            }
+            $counts[] = new WeatherCount((int) substr(self::string($row['year_month']), 0, 4), (int) substr(self::string($row['year_month']), 5, 2), $category, Direction::from(self::string($row['direction'])), self::int($row['scheduled_flights']), self::int($row['cancelled_flights']), self::int($row['counted_days']));
+        }
+
+        return $counts;
+    }
+
     public function monthlyCounts(): array
     {
         $rows = $this->connection()->fetchAllAssociative('SELECT year_month, direction, scheduled_flights, cancelled_flights, counted_days FROM '.self::COUNT_TABLE.' ORDER BY year_month, direction');
@@ -101,6 +145,19 @@ final readonly class DoctrineOutlookRepository implements OutlookRepositoryInter
         ), $rows);
     }
 
+    public function purgeWeather(): array
+    {
+        $connection = $this->connection();
+        if ($connection->isTransactionActive()) {
+            throw new \LogicException('The purge must not run inside a transaction.');
+        }
+        $deleted = [self::WEATHER_TABLE => (int) $connection->executeStatement('DELETE FROM '.self::WEATHER_TABLE)];
+
+        $this->reclaim($connection, $deleted);
+
+        return $deleted;
+    }
+
     public function purgeAll(): array
     {
         $connection = $this->connection();
@@ -112,27 +169,37 @@ final readonly class DoctrineOutlookRepository implements OutlookRepositoryInter
 
         $deleted = $connection->transactional(static function (Connection $connection): array {
             $deleted = [];
-            foreach ([self::COUNT_TABLE, self::STATE_TABLE] as $table) {
+            foreach ([self::COUNT_TABLE, self::WEATHER_TABLE, self::STATE_TABLE] as $table) {
                 $deleted[$table] = (int) $connection->executeStatement('DELETE FROM '.$table);
             }
 
             return $deleted;
         });
 
-        // DELETE leaves the bytes of the rows in the file's free pages. The
-        // rows are gone either way, so a failure here is reported as such and
-        // the purge is run again (specs/002 FR-009). Only SQLite is rewritten
-        // (the project's database, CLAUDE.md §3); another database is left as
-        // it is, and a move to one needs its own way to reclaim the space.
-        if ($connection->getDatabasePlatform() instanceof SQLitePlatform) {
-            try {
-                $this->rewriteSqliteFile($connection);
-            } catch (\Throwable $e) {
-                throw new OutlookSpaceNotReclaimed($deleted, $e);
-            }
-        }
+        $this->reclaim($connection, $deleted);
 
         return $deleted;
+    }
+
+    /**
+     * DELETE leaves the bytes of the rows in the file's free pages. The rows
+     * are gone either way, so a failure here is reported as such and the purge
+     * is run again (specs/002 FR-009). Only SQLite is rewritten (the project's
+     * database, CLAUDE.md §3); another database is left as it is, and a move
+     * to one needs its own way to reclaim the space.
+     *
+     * @param array<string, int> $deleted
+     */
+    private function reclaim(Connection $connection, array $deleted): void
+    {
+        if (!$connection->getDatabasePlatform() instanceof SQLitePlatform) {
+            return;
+        }
+        try {
+            $this->rewriteSqliteFile($connection);
+        } catch (\Throwable $e) {
+            throw new OutlookSpaceNotReclaimed($deleted, $e);
+        }
     }
 
     /**

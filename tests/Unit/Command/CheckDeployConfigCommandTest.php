@@ -6,13 +6,18 @@ namespace App\Tests\Unit\Command;
 
 use App\Application\Operation\OperationSwitch;
 use App\Application\Outlook\OutlookSwitch;
+use App\Application\Outlook\WeatherForecastStore;
+use App\Application\Outlook\WeatherSwitch;
 use App\Command\CheckDeployConfigCommand;
 use App\Domain\Flight\OperationFreshnessPolicy;
 use App\Domain\Flight\TimetableFreshnessPolicy;
 use App\Domain\Outlook\CancellationDefinition;
 use App\Domain\Outlook\OutlookStageScale;
+use App\Domain\Outlook\WeatherCategoryScheme;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -141,6 +146,43 @@ final class CheckDeployConfigCommandTest extends TestCase
         self::assertStringContainsString('OPERATION_STATUS_ENABLED is off: /outlook is hidden', $tester->getErrorOutput());
     }
 
+    public function testWeatherSettingsAreNotCheckedWhileTheWeatherIsOff(): void
+    {
+        self::assertSame(Command::SUCCESS, new CommandTester(self::build(weather: '', windy: 'x'))->execute([]));
+    }
+
+    public function testFailsWhenTheWeatherIsOnWithInvalidThresholds(): void
+    {
+        $tester = new CommandTester(self::build(enabled: '1', key: 'test-key', outlook: '1', cancelled: 'cancelled', weather: '1', windy: '80'));
+
+        self::assertSame(Command::FAILURE, $tester->execute([], ['capture_stderr_separately' => true]));
+        self::assertStringContainsString('OUTLOOK_WEATHER_GUST_WINDY_KMH', $tester->getErrorOutput());
+    }
+
+    public function testFailsWhenTheWeatherIsOnWithAnInvalidMaximumAge(): void
+    {
+        $tester = new CommandTester(self::build(enabled: '1', key: 'test-key', outlook: '1', cancelled: 'cancelled', weather: '1', weatherMaxAge: '0'));
+
+        self::assertSame(Command::FAILURE, $tester->execute([], ['capture_stderr_separately' => true]));
+        self::assertStringContainsString('OUTLOOK_WEATHER_MAX_AGE_SECONDS', $tester->getErrorOutput());
+    }
+
+    public function testOnlyWarnsWhenTheWeatherIsOnWhileTheOutlookIsOff(): void
+    {
+        $tester = new CommandTester(self::build(weather: '1'));
+
+        self::assertSame(Command::SUCCESS, $tester->execute([], ['capture_stderr_separately' => true]));
+        self::assertStringContainsString('OUTLOOK_WEATHER_ENABLED is on while OUTLOOK_ENABLED is off', $tester->getErrorOutput());
+    }
+
+    public function testPassesWhenTheWeatherIsOnAndSet(): void
+    {
+        $tester = new CommandTester(self::build(enabled: '1', key: 'test-key', outlook: '1', cancelled: 'cancelled', weather: '1'));
+
+        self::assertSame(Command::SUCCESS, $tester->execute([], ['capture_stderr_separately' => true]));
+        self::assertSame('', $tester->getErrorOutput());
+    }
+
     public function testPassesWhenTheOutlookIsOnAndSet(): void
     {
         $tester = new CommandTester(self::build(enabled: '1', key: 'test-key', outlook: '1', cancelled: 'cancelled'));
@@ -223,6 +265,9 @@ final class CheckDeployConfigCommandTest extends TestCase
         string $outlook = '',
         string $cancelled = '',
         string $lowRate = '0.02',
+        string $weather = '',
+        string $windy = '40',
+        string $weatherMaxAge = '43200',
     ): CheckDeployConfigCommand {
         return new CheckDeployConfigCommand(
             $environment,
@@ -239,6 +284,9 @@ final class CheckDeployConfigCommandTest extends TestCase
             new OutlookSwitch($outlook),
             new CancellationDefinition($cancelled),
             new OutlookStageScale('200', $lowRate, '0.05'),
+            new WeatherSwitch($weather),
+            new WeatherCategoryScheme($windy, '55', '5000'),
+            new WeatherForecastStore(new ArrayAdapter(), new MockClock(), $weatherMaxAge),
         );
     }
 }

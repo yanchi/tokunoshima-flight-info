@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Application\Outlook;
 
+use App\Application\DTO\DayCategory;
 use App\Application\DTO\DayOutcome;
 use App\Application\Port\OperationStoreInterface;
 use App\Application\Port\OutlookRepositoryInterface;
 use App\Domain\Flight\ServiceDate;
 use App\Domain\Outlook\CancellationDefinition;
+use App\Domain\Outlook\WeatherCategory;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 
@@ -33,20 +35,52 @@ final readonly class CountClosedDays
         private DayOutcomeCounter $counter,
         private ClockInterface $clock,
         private LoggerInterface $logger,
+        private ?DayWeatherCategorizer $weather = null,
     ) {
     }
 
     /**
+     * Fetches the weather of the days that may be counted, BEFORE the lock is
+     * taken: a request to another service never runs under it. With nothing to
+     * count (the usual case: a finished day is there for one run a day) it
+     * makes no request. Never throws.
+     *
+     * @return array<string, WeatherCategory> "YYYY-MM-DD" (JST) => category
+     */
+    public function prepareWeather(): array
+    {
+        if (null === $this->weather || !$this->weather->isActive() || !$this->switch->isEnabled() || $this->definition->isEmpty()) {
+            return [];
+        }
+
+        try {
+            $today = ServiceDate::fromInstant($this->clock->now());
+            if ([] === $this->store->findClosedSnapshots($today)) {
+                return [];
+            }
+
+            // Yesterday and the day before: the days that can be counted now.
+            return $this->weather->categories(2, 0);
+        } catch (\Throwable $e) {
+            $this->logger->error('The weather for finished days could not be prepared ({exception}, code {code}).', ['exception' => $e::class, 'code' => $e->getCode()]);
+
+            return [];
+        }
+    }
+
+    /**
+     * @param array<string, WeatherCategory> $weatherByDay from prepareWeather()
+     *
      * @return bool false when a failure stopped the counting
      */
-    public function execute(): bool
+    public function execute(array $weatherByDay = []): bool
     {
         if (!$this->switch->isEnabled() || $this->definition->isEmpty()) {
             return true;
         }
 
         try {
-            $this->count(ServiceDate::fromInstant($this->clock->now()));
+            $this->count(ServiceDate::fromInstant($this->clock->now()), $weatherByDay);
         } catch (\Throwable $e) {
             // Never the message: it may quote the stored flights (FR-018).
             $this->logger->error('Finished days could not be counted ({exception}, code {code}).', ['exception' => $e::class, 'code' => $e->getCode()]);
@@ -57,7 +91,10 @@ final readonly class CountClosedDays
         return true;
     }
 
-    private function count(ServiceDate $today): void
+    /**
+     * @param array<string, WeatherCategory> $weatherByDay
+     */
+    private function count(ServiceDate $today, array $weatherByDay): void
     {
         $lastCounted = $this->repository->progress()->lastCountedDate;
 
@@ -80,15 +117,22 @@ final readonly class CountClosedDays
 
         ksort($byDay);
         $counted = 0;
+        $withoutWeather = 0;
         foreach ($byDay as [$day, $outcomes]) {
-            if ($this->repository->addDay($day, $outcomes)) {
+            $category = $weatherByDay[$day->toString()] ?? null;
+            $scheme = $this->weather?->fingerprint();
+            $dayCategory = null === $category || null === $scheme ? null : new DayCategory($category, $scheme);
+            if ($this->repository->addDay($day, $outcomes, $dayCategory)) {
                 $counted += \count($outcomes);
+                if (null === $category && true === $this->weather?->isActive()) {
+                    ++$withoutWeather;
+                }
             }
         }
 
         if ($counted > 0 || [] !== $skipped) {
             // Counts and the kinds of reasons only.
-            $this->logger->info('Finished days counted ({counted} directions) or left out ({skipped}).', ['counted' => $counted, 'skipped' => json_encode($skipped, \JSON_THROW_ON_ERROR)]);
+            $this->logger->info('Finished days counted ({counted} directions) or left out ({skipped}); {withoutWeather} days had no weather category.', ['counted' => $counted, 'skipped' => json_encode($skipped, \JSON_THROW_ON_ERROR), 'withoutWeather' => $withoutWeather]);
         }
     }
 }

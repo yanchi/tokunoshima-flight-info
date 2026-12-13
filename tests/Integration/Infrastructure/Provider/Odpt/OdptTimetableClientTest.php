@@ -138,7 +138,7 @@ final class OdptTimetableClientTest extends TestCase
     /**
      * Values that RetryableHttpClient would wait for 0 ms or longer than
      * the cap. The accepted range (more than 0, at most 20 s) is covered
-     * by OdptRetryStrategyTest, so no test here actually sleeps.
+     * by BoundedRetryStrategyTest, so no test here actually sleeps.
      *
      * @return iterable<string, array{int, string}>
      */

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Infrastructure\Provider\Odpt;
+namespace App\Infrastructure\Http;
 
 use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpClient\Response\AsyncContext;
@@ -23,7 +23,7 @@ use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
  * - more than MAX_DELAY_MS: give up instead of stalling a cron run
  * - unreadable: ignored, as RetryableHttpClient does; own backoff applies
  */
-final readonly class OdptRetryStrategy implements RetryStrategyInterface
+final readonly class BoundedRetryStrategy implements RetryStrategyInterface
 {
     public const RETRY_STATUS_CODES = [429, 500, 502, 503, 504];
 

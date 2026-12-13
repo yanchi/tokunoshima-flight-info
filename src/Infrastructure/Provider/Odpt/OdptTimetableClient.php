@@ -6,6 +6,7 @@ namespace App\Infrastructure\Provider\Odpt;
 
 use App\Application\Port\TimetableFetchFailed;
 use App\Domain\Flight\Direction;
+use App\Infrastructure\Http\BoundedRetryStrategy;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpClient\RetryableHttpClient;
@@ -40,7 +41,7 @@ final readonly class OdptTimetableClient
     private const IDLE_TIMEOUT_SECONDS = 10.0;
     // Limits all attempts together, Retry-After and backoff waits
     // included (AsyncContext::replaceRequest), so it must stay well above
-    // OdptRetryStrategy::MAX_DELAY_MS plus the backoff (1 + 2 + 4 s).
+    // BoundedRetryStrategy::MAX_DELAY_MS plus the backoff (1 + 2 + 4 s).
     public const MAX_DURATION_SECONDS = 120.0;
 
     private HttpClientInterface $httpClient;
@@ -54,7 +55,7 @@ final readonly class OdptTimetableClient
     ) {
         $this->httpClient = new RetryableHttpClient(
             $httpClient,
-            new OdptRetryStrategy($clock, $retryDelayMs),
+            new BoundedRetryStrategy($clock, $retryDelayMs),
             self::MAX_RETRIES,
         );
     }

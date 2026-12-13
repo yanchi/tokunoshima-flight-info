@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Unit\Infrastructure\Provider\Odpt;
+namespace App\Tests\Unit\Infrastructure\Http;
 
-use App\Infrastructure\Provider\Odpt\OdptRetryStrategy;
+use App\Infrastructure\Http\BoundedRetryStrategy;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 
-final class OdptRetryStrategyTest extends TestCase
+final class BoundedRetryStrategyTest extends TestCase
 {
     /**
      * @return iterable<string, array{?string, bool}>
@@ -34,7 +34,7 @@ final class OdptRetryStrategyTest extends TestCase
     #[DataProvider('retryAfters')]
     public function testAcceptsRetryAfterOnlyWithinTheCap(?string $value, bool $expected): void
     {
-        $strategy = new OdptRetryStrategy(new MockClock('2026-11-12T00:00:00+00:00'), 0);
+        $strategy = new BoundedRetryStrategy(new MockClock('2026-11-12T00:00:00+00:00'), 0);
 
         self::assertSame($expected, $strategy->acceptsRetryAfter($value));
     }

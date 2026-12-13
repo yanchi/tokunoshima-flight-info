@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
+use App\Application\DTO\DayCategory;
 use App\Application\DTO\DayOutcome;
 use App\Application\DTO\MonthlyCount;
 use App\Application\DTO\OutlookProgress;
+use App\Application\DTO\WeatherCount;
 use App\Application\Port\OutlookRepositoryInterface;
 use App\Domain\Flight\ServiceDate;
 
@@ -19,11 +21,15 @@ final class InMemoryOutlookRepository implements OutlookRepositoryInterface
     public array $counts = [];
     public ?ServiceDate $last = null;
     public ?ServiceDate $started = null;
+    /** @var list<WeatherCount> */
+    public array $weather = [];
+    /** @var list<string> the thresholds of each entry of, in order */
+    public array $schemes = [];
     public bool $fail = false;
     /** @var list<string> the days added, in order */
     public array $added = [];
 
-    public function addDay(ServiceDate $day, array $outcomes): bool
+    public function addDay(ServiceDate $day, array $outcomes, ?DayCategory $weather = null): bool
     {
         if ($this->fail) {
             throw new \RuntimeException('ZZ1001 テスト用の失敗', 5);
@@ -33,6 +39,12 @@ final class InMemoryOutlookRepository implements OutlookRepositoryInterface
         }
         foreach ($outcomes as $outcome) {
             $this->counts[] = $this->monthly($day, $outcome);
+        }
+        if (null !== $weather) {
+            foreach ($outcomes as $outcome) {
+                $this->schemes[] = $weather->scheme;
+                $this->weather[] = new WeatherCount((int) substr($day->toString(), 0, 4), (int) substr($day->toString(), 5, 2), $weather->category, $outcome->direction, $outcome->scheduledFlights, $outcome->cancelledFlights, 1);
+            }
         }
         $this->last = $day;
         $this->started ??= $day;
@@ -46,15 +58,31 @@ final class InMemoryOutlookRepository implements OutlookRepositoryInterface
         return new OutlookProgress($this->last, $this->started);
     }
 
+    public function weatherCounts(string $scheme): array
+    {
+        return array_values(array_filter($this->weather, fn (int $i): bool => $this->schemes[$i] === $scheme, \ARRAY_FILTER_USE_KEY));
+    }
+
     public function monthlyCounts(): array
     {
         return $this->counts;
+    }
+
+    public function purgeWeather(): array
+    {
+        $deleted = ['outlook_weather_count' => \count($this->weather)];
+        $this->weather = [];
+        $this->schemes = [];
+
+        return $deleted;
     }
 
     public function purgeAll(): array
     {
         $deleted = ['outlook_monthly_count' => \count($this->counts)];
         $this->counts = [];
+        $this->weather = [];
+        $this->schemes = [];
         $this->last = $this->started = null;
 
         return $deleted;

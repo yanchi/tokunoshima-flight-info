@@ -6,6 +6,7 @@ namespace App\Presentation\Controller;
 
 use App\Application\Gate\TimetablePublication;
 use App\Application\Operation\OperationSwitch;
+use App\Application\Outlook\DayWeatherCategorizer;
 use App\Application\Outlook\OutlookVisibility;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
@@ -17,6 +18,7 @@ final class InfoController extends AbstractController
         private readonly OperationSwitch $operationSwitch,
         private readonly TimetablePublication $publication,
         private readonly OutlookVisibility $outlookVisibility,
+        private readonly DayWeatherCategorizer $weather,
     ) {
     }
 
@@ -35,7 +37,7 @@ final class InfoController extends AbstractController
     /**
      * What the pages say depends on what is switched on.
      *
-     * @return array{operation_enabled: bool, timetable_automatic: bool, outlook_enabled: bool}
+     * @return array{operation_enabled: bool, timetable_automatic: bool, outlook_enabled: bool, weather_enabled: bool}
      */
     private function switches(): array
     {
@@ -43,6 +45,7 @@ final class InfoController extends AbstractController
             'operation_enabled' => $this->operationSwitch->isEnabled(),
             'timetable_automatic' => $this->publication->isAutomatic(),
             'outlook_enabled' => $this->outlookVisibility->isVisible(),
+            'weather_enabled' => $this->outlookVisibility->isVisible() && $this->weather->isActive(),
         ];
     }
 }

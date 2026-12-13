@@ -15,5 +15,14 @@ framework:
         #app: cache.adapter.apcu
 
         # Namespaced pools use the above "app" backend by default
-        #pools:
-            #my.dedicated.cache: null
+        pools:
+            # The categories of the forecast for /outlook, kept for a few hours.
+            cache.outlook_weather: ~
+
+when@test:
+    framework:
+        cache:
+            pools:
+                # No test may see what another one cached.
+                cache.outlook_weather:
+                    adapter: cache.adapter.array

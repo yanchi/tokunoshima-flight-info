@@ -8,8 +8,8 @@ use App\Application\DTO\OutlookView;
 use App\Application\Outlook\OutlookVisibility;
 use App\Application\Port\OutlookRepositoryInterface;
 use App\Domain\Flight\Direction;
-use App\Domain\Flight\ServiceDate;
 use App\Domain\Outlook\CalendarMonthSummary;
+use App\Domain\Outlook\MonthClosure;
 use App\Domain\Outlook\OutlookStageScale;
 
 /**
@@ -42,14 +42,12 @@ final readonly class GetOutlook
         }
 
         $progress = $this->repository->progress();
-        $lastCounted = $progress->lastCountedDate?->toString();
         $latest = null;
 
         /** @var array<int, array<string, array{years: non-empty-list<int>, scheduled: int, cancelled: int, days: int}>> $sums */
         $sums = [];
         foreach ($this->repository->monthlyCounts() as $count) {
-            $lastDay = ServiceDate::fromString(\sprintf('%04d-%02d-01', $count->year, $count->month))->toDateTime()->modify('last day of this month')->format('Y-m-d');
-            if (null === $lastCounted || $lastCounted < $lastDay) {
+            if (!MonthClosure::isOver($count->year, $count->month, $progress->lastCountedDate)) {
                 continue;
             }
             $latest = max($latest ?? '', \sprintf('%04d-%02d', $count->year, $count->month));
