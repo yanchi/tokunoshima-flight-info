@@ -11,11 +11,13 @@ use App\Application\UseCase\GetOutlook;
 use App\Domain\Flight\Direction;
 use App\Domain\Flight\ServiceDate;
 use App\Domain\Outlook\CancellationDefinition;
+use App\Domain\Outlook\CountingStaleness;
 use App\Domain\Outlook\OutlookStage;
 use App\Domain\Outlook\OutlookStageScale;
 use App\Tests\Support\InMemoryOutlookRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\MockClock;
 
 /**
  * TEST ONLY numbers.
@@ -194,6 +196,32 @@ final class GetOutlookTest extends TestCase
         self::assertSame([2027, 11], [$view?->latestYear, $view?->latestMonth]);
     }
 
+    /**
+     * @return iterable<string, array{bool, string}> stale, now (the last day counted is 2028-01-05)
+     */
+    public static function staleness(): iterable
+    {
+        yield 'the next day' => [false, '2028-01-06T09:00:00+09:00'];
+        yield 'exactly 7 days' => [false, '2028-01-12T23:59:59+09:00'];
+        yield '8 days, from midnight in Japan' => [true, '2028-01-13T00:00:00+09:00'];
+        yield 'the same instant written in UTC' => [true, '2028-01-12T15:00:00+00:00'];
+    }
+
+    #[DataProvider('staleness')]
+    public function testSaysWhenTheCountingHasStopped(bool $stale, string $now): void
+    {
+        $this->repository->last = ServiceDate::fromString('2028-01-05');
+
+        self::assertSame($stale, $this->build('1', '1', now: $now)->execute()?->stale);
+    }
+
+    public function testNothingIsCalledStaleBeforeAnyDayIsCounted(): void
+    {
+        $this->repository->last = null;
+
+        self::assertFalse($this->build('1', '1', now: '2030-01-01T00:00:00+09:00')->execute()?->stale);
+    }
+
     private function use(string $enabled, string $lastCounted = '2028-01-05'): GetOutlook
     {
         $this->repository->last = ServiceDate::fromString($lastCounted);
@@ -202,10 +230,10 @@ final class GetOutlookTest extends TestCase
         return $this->build($enabled, '1');
     }
 
-    private function build(string $enabled, string $operation, ?OutlookStageScale $scale = null, string $definition = 'cancelled'): GetOutlook
+    private function build(string $enabled, string $operation, ?OutlookStageScale $scale = null, string $definition = 'cancelled', string $now = '2028-01-06T09:00:00+09:00'): GetOutlook
     {
         $scale ??= new OutlookStageScale('200', '0.02', '0.05');
 
-        return new GetOutlook(new OutlookVisibility(new OutlookSwitch($enabled), new OperationSwitch($operation), $scale, new CancellationDefinition($definition)), $this->repository, $scale);
+        return new GetOutlook(new OutlookVisibility(new OutlookSwitch($enabled), new OperationSwitch($operation), $scale, new CancellationDefinition($definition), new CountingStaleness('7')), $this->repository, $scale, new CountingStaleness('7'), new MockClock($now));
     }
 }

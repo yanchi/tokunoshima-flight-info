@@ -67,6 +67,33 @@ final class OutlookPageTest extends WebTestCase
         self::assertStringNotContainsString('欠航 0 便', $html);
     }
 
+    public function testSaysWhenTheCountingHasStoppedAndStaysShown(): void
+    {
+        self::setOutlook('1');
+        $note = '現在、集計の更新が止まっています。';
+        try {
+            // The last day counted by the seed is 2028-01-01: 7 days later, then 8.
+            foreach (['2028-01-08T09:00:00+09:00' => false, '2028-01-09T09:00:00+09:00' => true] as $now => $stale) {
+                Clock::set(new MockClock($now));
+                $client = static::createClient();
+                self::resetDatabaseSchema(static::getContainer());
+                self::seedOutlook();
+
+                $client->request('GET', '/outlook');
+                $html = (string) $client->getResponse()->getContent();
+
+                self::assertResponseStatusCodeSame(200);
+                self::assertSame($stale, str_contains($html, $note), $now);
+                self::assertStringContainsString('欠航 8 便／予定 250 便', $html);
+                self::assertStringNotContainsString('2028-01-01', $html);
+                self::assertStringNotContainsString('1月1日', $html);
+                self::ensureKernelShutdown();
+            }
+        } finally {
+            Clock::set(new NativeClock());
+        }
+    }
+
     public function testNoPercentageIsShown(): void
     {
         self::setOutlook('1');

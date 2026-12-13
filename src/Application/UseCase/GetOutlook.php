@@ -8,9 +8,12 @@ use App\Application\DTO\OutlookView;
 use App\Application\Outlook\OutlookVisibility;
 use App\Application\Port\OutlookRepositoryInterface;
 use App\Domain\Flight\Direction;
+use App\Domain\Flight\ServiceDate;
 use App\Domain\Outlook\CalendarMonthSummary;
+use App\Domain\Outlook\CountingStaleness;
 use App\Domain\Outlook\MonthClosure;
 use App\Domain\Outlook\OutlookStageScale;
+use Psr\Clock\ClockInterface;
 
 /**
  * Adds the same calendar month of every year together and decides what may be
@@ -29,6 +32,8 @@ final readonly class GetOutlook
         private OutlookVisibility $visibility,
         private OutlookRepositoryInterface $repository,
         private OutlookStageScale $scale,
+        private CountingStaleness $staleness,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -81,6 +86,6 @@ final readonly class GetOutlook
             }
         }
 
-        return new OutlookView($months, $this->scale->minFlights() ?? 0, $progress->startedOn, null === $latest ? null : (int) substr($latest, 0, 4), null === $latest ? null : (int) substr($latest, 5, 2));
+        return new OutlookView($months, $this->scale->minFlights() ?? 0, $progress->startedOn, null === $latest ? null : (int) substr($latest, 0, 4), null === $latest ? null : (int) substr($latest, 5, 2), $this->staleness->isStale($progress->lastCountedDate, ServiceDate::fromInstant($this->clock->now())));
     }
 }

@@ -2,7 +2,8 @@
 
 ## 表示の条件
 
-- `OUTLOOK_ENABLED` がちょうど `1` で、かつ欠航の定義が空でなく、かつ運航状況（`OPERATION_STATUS_ENABLED`）が有効で、かつ段階の境目と下限（`OUTLOOK_MIN_FLIGHTS`）の設定が正しいときだけ、`/outlook` を表示し、`/` にリンクを出す。それ以外は `/outlook` は 404、`/` にリンクは出ない（FR-009・FR-009a。`OutlookVisibility`）
+- `OUTLOOK_ENABLED` がちょうど `1` で、かつ欠航の定義が空でなく、かつ運航状況（`OPERATION_STATUS_ENABLED`）が有効で、かつ段階の境目と下限（`OUTLOOK_MIN_FLIGHTS`）と `OUTLOOK_STALE_AFTER_DAYS` の設定が正しいときだけ、`/outlook` を表示し、`/` にリンクを出す。それ以外は `/outlook` は 404、`/` にリンクは出ない（FR-009・FR-009a。`OutlookVisibility`）
+- 「最後に数えた日」から `OUTLOOK_STALE_AFTER_DAYS` 日を超えたときは、上部に「現在、集計の更新が止まっています。表示している目安は、以前の集計にもとづくものです。」を出す（FR-009b）。
 - `/`・`/flights`・時刻表・運航状況の表示は、この機能の有無で変わらない（リンクの有無だけが違う）
 
 ## `/` のリンク

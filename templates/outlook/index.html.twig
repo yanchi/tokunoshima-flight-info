@@ -11,6 +11,10 @@
 {% block body %}
     <h1>過去の集計にもとづく欠航のしやすさ</h1>
 
+    {% if view.stale %}
+        <p class="message message--warning"><span aria-hidden="true">⚠</span> 現在、集計の更新が止まっています。表示している目安は、以前の集計にもとづくものです。</p>
+    {% endif %}
+
     <section class="info-section" aria-labelledby="outlook-notes">
         <h2 id="outlook-notes">このページの見かた</h2>
         <ul>

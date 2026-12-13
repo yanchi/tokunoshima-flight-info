@@ -6,6 +6,7 @@ namespace App\Application\Outlook;
 
 use App\Application\Operation\OperationSwitch;
 use App\Domain\Outlook\CancellationDefinition;
+use App\Domain\Outlook\CountingStaleness;
 use App\Domain\Outlook\OutlookStageScale;
 
 /**
@@ -18,6 +19,8 @@ use App\Domain\Outlook\OutlookStageScale;
  *   nothing new is counted, with the same effect.
  * - The stage boundaries are valid. Otherwise cells would say "not enough
  *   counts" for a wrong reason.
+ * - The setting that tells stopped counting is valid. Otherwise old counts
+ *   could be shown without saying so.
  *
  * Counting itself needs only OutlookSwitch and the definition.
  */
@@ -28,6 +31,7 @@ final readonly class OutlookVisibility
         private OperationSwitch $operation,
         private OutlookStageScale $scale,
         private CancellationDefinition $definition,
+        private CountingStaleness $staleness,
     ) {
     }
 
@@ -36,6 +40,7 @@ final readonly class OutlookVisibility
         return $this->outlook->isEnabled()
             && !$this->definition->isEmpty()
             && $this->operation->isEnabled()
-            && $this->scale->isValid();
+            && $this->scale->isValid()
+            && $this->staleness->isValid();
     }
 }

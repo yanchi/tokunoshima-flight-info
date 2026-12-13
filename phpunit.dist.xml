@@ -32,7 +32,9 @@
         <env name="OUTLOOK_STAGE_LOW_RATE" value="0.02" force="true" />
         <server name="OUTLOOK_STAGE_LOW_RATE" value="0.02" force="true" />
         <env name="OUTLOOK_STAGE_HIGH_RATE" value="0.05" force="true" />
+        <env name="OUTLOOK_STALE_AFTER_DAYS" value="7" force="true" />
         <server name="OUTLOOK_STAGE_HIGH_RATE" value="0.05" force="true" />
+        <server name="OUTLOOK_STALE_AFTER_DAYS" value="7" force="true" />
         <env name="TIMETABLE_AUTO_PUBLISH" value="" force="true" />
         <server name="TIMETABLE_AUTO_PUBLISH" value="" force="true" />
     </php>

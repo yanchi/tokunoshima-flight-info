@@ -34,6 +34,7 @@ parameters:
     env(OUTLOOK_MIN_FLIGHTS): '200'
     env(OUTLOOK_STAGE_LOW_RATE): '0.02'
     env(OUTLOOK_STAGE_HIGH_RATE): '0.05'
+    env(OUTLOOK_STALE_AFTER_DAYS): '7'
     # Weather (specs/003-weather-outlook). Off unless OUTLOOK_WEATHER_ENABLED is
     # exactly '1'. The thresholds are provisional until the operator approves them.
     env(OUTLOOK_WEATHER_ENABLED): ''
@@ -129,6 +130,10 @@ services:
             $minFlights: '%env(OUTLOOK_MIN_FLIGHTS)%'
             $lowRate: '%env(OUTLOOK_STAGE_LOW_RATE)%'
             $highRate: '%env(OUTLOOK_STAGE_HIGH_RATE)%'
+
+    App\Domain\Outlook\CountingStaleness:
+        arguments:
+            $afterDays: '%env(OUTLOOK_STALE_AFTER_DAYS)%'
 
     App\Application\Outlook\WeatherSwitch:
         arguments:

@@ -18,6 +18,8 @@ final readonly class OutlookView
      * @param ?int                                            $latestYear the newest month that is included, with $latestMonth
      * @param array<int, array<string, CalendarMonthSummary>> $months     calendar month => direction value => summary,
      *                                                                    only months with a count, in month order
+     * @param bool                                            $stale      the counting has stopped advancing; the date
+     *                                                                    itself is not passed on
      */
     public function __construct(
         public array $months,
@@ -25,6 +27,7 @@ final readonly class OutlookView
         public ?ServiceDate $startedOn,
         public ?int $latestYear,
         public ?int $latestMonth,
+        public bool $stale = false,
     ) {
     }
 }

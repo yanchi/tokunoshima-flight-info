@@ -195,6 +195,7 @@ VPS の cron から、起動中のコンテナの中で実行する：
 | `OUTLOOK_CANCELLED_STATUSES` | 欠航と数える状態の値（`OperationStatus` の値、カンマ区切り）。空のときは何も数えない。欠航の状態値を観測して決める前に入れない |
 | `OUTLOOK_MIN_FLIGHTS` | 表示する最小の予定便数（既定 200） |
 | `OUTLOOK_STAGE_LOW_RATE` / `OUTLOOK_STAGE_HIGH_RATE` | 3 段階の境目（既定 0.02 / 0.05 は仮の値。運営者の承認まで有効にしない） |
+| `OUTLOOK_STALE_AFTER_DAYS` | 「最後に数えた日」がこの日数を超えて古いときは、`/outlook` に「集計の更新が止まっています」と注記する（既定 7、指定は 2〜31。空・不正なら `/outlook` は 404）。運営者への通知はないので、注記や `app:outlook:status` で気づいたら、cron とログを確かめる |
 
 - cron の行は足さない。既存の `app:operation:prune`（10 分ごと）が、当日を過ぎた運航情報を消す直前に、過ぎた日を数える。数える処理が失敗しても削除は実行される。
 - 数える処理は、削除（`PruneFlightOperations`）の中にある。`app:operation:prune` と `app:operation:sync` のどちらが先に日付の切り替わりの削除を行っても、消す前に数える。

@@ -12,6 +12,7 @@ use App\Application\Outlook\WeatherSwitch;
 use App\Domain\Flight\OperationFreshnessPolicy;
 use App\Domain\Flight\TimetableFreshnessPolicy;
 use App\Domain\Outlook\CancellationDefinition;
+use App\Domain\Outlook\CountingStaleness;
 use App\Domain\Outlook\OutlookStageScale;
 use App\Domain\Outlook\WeatherCategoryScheme;
 use App\Infrastructure\Contact\MailerDsnCheck;
@@ -59,6 +60,7 @@ final class CheckDeployConfigCommand extends Command
         private readonly WeatherSwitch $weatherSwitch,
         private readonly WeatherCategoryScheme $weatherScheme,
         private readonly WeatherForecastStore $weatherStore,
+        private readonly CountingStaleness $countingStaleness,
     ) {
         parent::__construct();
     }
@@ -129,6 +131,9 @@ final class CheckDeployConfigCommand extends Command
             }
             if (!$this->outlookStageScale->isValid()) {
                 $missing[] = 'OUTLOOK_MIN_FLIGHTS / OUTLOOK_STAGE_LOW_RATE / OUTLOOK_STAGE_HIGH_RATE';
+            }
+            if (!$this->countingStaleness->isValid()) {
+                $missing[] = 'OUTLOOK_STALE_AFTER_DAYS';
             }
         }
 
