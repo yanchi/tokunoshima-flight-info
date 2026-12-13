@@ -94,6 +94,8 @@ tests/
 - source_name / source_record_id
 - observed_at / fetched_at
 
+当日を過ぎた運航情報は残さない。例外は欠航のしやすさの集計で、便数と日数だけを保存する（`specs/002-cancellation-outlook/`、`specs/003-weather-outlook/`）。
+
 ### DataSyncLog
 - provider, started_at, finished_at, result, fetched_count, error_summary
 
@@ -137,6 +139,8 @@ tests/
 6. 不明点は推測せず `BLOCKED` と記載し、運営者による問い合わせ事項を整理。
 
 **ゲート:** 利用許諾と必要なデータの両方が確認されるまで、運航状況の自動公開を有効化しない。認証情報は `.env.local` 等に保持し、Gitへコミットしない。
+
+**例外（運営者決定）:** 欠航のしやすさ（過去の集計）は、ODPT の許諾が未確認のまま進める（2026-12-12、`docs/data-source-verification.md` §11.6）。欠航の状態値は未観測のまま `cancelled` と仮定する（2026-12-13、§11.9）。
 
 ## 8. 同期・キャッシュ・障害時の挙動
 - Provider Interfaceでデータソースを差し替え可能にする。
