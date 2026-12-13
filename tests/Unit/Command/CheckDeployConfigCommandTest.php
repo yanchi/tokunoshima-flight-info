@@ -12,6 +12,7 @@ use App\Command\CheckDeployConfigCommand;
 use App\Domain\Flight\OperationFreshnessPolicy;
 use App\Domain\Flight\TimetableFreshnessPolicy;
 use App\Domain\Outlook\CancellationDefinition;
+use App\Domain\Outlook\CountingStaleness;
 use App\Domain\Outlook\OutlookStageScale;
 use App\Domain\Outlook\WeatherCategoryScheme;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -123,6 +124,14 @@ final class CheckDeployConfigCommandTest extends TestCase
 
         self::assertSame(Command::FAILURE, $tester->execute([], ['capture_stderr_separately' => true]));
         self::assertStringContainsString('OUTLOOK_STAGE_LOW_RATE', $tester->getErrorOutput());
+    }
+
+    public function testFailsWhenTheOutlookIsOnWithAnInvalidStaleSetting(): void
+    {
+        $tester = new CommandTester(self::build(enabled: '1', key: 'test-key', outlook: '1', cancelled: 'cancelled', staleAfterDays: ''));
+
+        self::assertSame(Command::FAILURE, $tester->execute([], ['capture_stderr_separately' => true]));
+        self::assertStringContainsString('OUTLOOK_STALE_AFTER_DAYS', $tester->getErrorOutput());
     }
 
     public function testOnlyWarnsWhenTheOutlookIsOnWhileOperationStatusIsOff(): void
@@ -268,6 +277,7 @@ final class CheckDeployConfigCommandTest extends TestCase
         string $weather = '',
         string $windy = '40',
         string $weatherMaxAge = '43200',
+        string $staleAfterDays = '7',
     ): CheckDeployConfigCommand {
         return new CheckDeployConfigCommand(
             $environment,
@@ -287,6 +297,7 @@ final class CheckDeployConfigCommandTest extends TestCase
             new WeatherSwitch($weather),
             new WeatherCategoryScheme($windy, '55', '5000'),
             new WeatherForecastStore(new ArrayAdapter(), new MockClock(), $weatherMaxAge),
+            new CountingStaleness($staleAfterDays),
         );
     }
 }

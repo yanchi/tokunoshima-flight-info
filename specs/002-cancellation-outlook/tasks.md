@@ -108,7 +108,7 @@ description: "欠航のしやすさ（過去の集計にもとづく予報）の
   - quickstart.md の手順 5（実データで、最後の便の予定時刻と取得日時が R-2 の条件を満たすこと）
   - バックアップに集計を含めてよいか（U-B）
   - 001 の改訂（T035）が済んでいる
-  - **U-I（001 は有効なまま、数える処理だけが止まったときの扱い。止まったと見なす期間と、注記か非表示か）を決め、T039 の実装がマージ済みであること。決めないまま有効にしない**（CLAUDE.md §8。決めた内容を検証記録 §10 に記録する）
+  - U-I は 2026-12-13 に決定し、T039 を実装した（T039 の PR がマージ済みであること）
   - `/about`・`/sources` の追加文言（T025）を運営者が確認する。仮の段階の境目（0.02 / 0.05）は、T034 の承認までは仮のままで、設定として通る（`app:check-deploy-config` が見るのは値の妥当性だけ）
   - `OPERATION_STATUS_ENABLED=1` であること（`/outlook` は 001 が無効のとき出ない。`app:check-deploy-config` は警告だけを出す）
   - 本番で最初の日付の切り替わりの後に、前日が数えられたことを、ログと `app:outlook:status` で確かめる（数えた日数が 1 日増えること。数えられなかったときは、research.md R-1 の Mitigation の (3) を検討する）
@@ -123,11 +123,7 @@ description: "欠航のしやすさ（過去の集計にもとづく予報）の
 
 ## 止まった集計の扱い（U-I が決まってから）
 
-- [ ] T039 FR-009b の実装。運営者が U-I を決めた後に行う（値と動作は、決まるまで書かない）。
-  - `OUTLOOK_STALE_AFTER_DAYS`（仮の名前。止まったと見なす期間。空のときの扱いも運営者が決める）を設定値にする。設定が不正なときは、`/outlook` を表示しない（`OutlookVisibility` に足す）
-  - 「最後に数えた日」から期間を超えたとき、`/outlook` に注記を出す、または表示を止める（運営者が選ぶ）。注記の文言に社名を書かない。「最後に数えた日」そのものは画面に出さない（FR-006a）。注記は、期間を超えたかどうかだけを示す
-  - テスト：期間内は表示が変わらない。期間を超えたら注記または非表示になる（ちょうど期間の日数のときと、設定が空のときの扱いは、U-I の決定どおり）。設定が不正なら非表示。001 が無効のときは、これまでどおり非表示。足す先：`tests/Unit/Application/UseCase/GetOutlookTest.php`（判定。「最後に数えた日」がないときを含む）、`tests/Unit/Application/Outlook/OutlookVisibilityTest.php`（設定の不正）、`tests/Functional/OutlookPageTest.php`（注記の文言）、`tests/Functional/OutlookDisabledTest.php`・`tests/Functional/OutlookIsolatedFromBoardTest.php`（非表示のとき、`/outlook` が 404、`/` のリンクと `/about`・`/sources` の文言が出ない）、`tests/Unit/Command/CheckDeployConfigCommandTest.php`（設定の妥当性）。判定のための DB の読み取りが失敗したときも `/` が影響を受けないことを確かめる
-  - `app:check-deploy-config` に、設定の妥当性を足す。`docs/deploy.md` に設定を書く。FR-009a、`contracts/ui.md` の「表示の条件」、`quickstart.md` の手順 1 も、この条件に合わせて更新する
+- [X] T039 FR-009b の実装（2026-12-13、U-I の決定どおり）。`CountingStaleness`、`OUTLOOK_STALE_AFTER_DAYS`、`/outlook` の注記、`app:check-deploy-config`。
 
 ## Phase 7: レビュー・仕上げ
 

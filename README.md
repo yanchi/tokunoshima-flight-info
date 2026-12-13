@@ -58,7 +58,7 @@ php -S 127.0.0.1:8000 -t public       # /outlook に表示される（終わっ�
 php bin/console app:outlook:purge     # 保存した集計を全部消す
 ```
 
-天気を使う目安（`specs/003-weather-outlook/`）は、`OUTLOOK_WEATHER_ENABLED=1` で有効になる。**既定は無効**で、境目の承認と、集計が止まったときの扱い（002 の U-I）の決定が済むまで有効にしない（`specs/003-weather-outlook/tasks.md` T009）。天気は Open-Meteo の公開 API から取る（キー不要）。自動テストは、外へアクセスしない（`StubWeatherProvider`）。
+天気を使う目安（`specs/003-weather-outlook/`）は、`OUTLOOK_WEATHER_ENABLED=1` で有効になる。**既定は無効**で、境目の承認と 002 の T034 が済むまで有効にしない（`specs/003-weather-outlook/tasks.md` T009）。天気は Open-Meteo の公開 API から取る（キー不要）。自動テストは、外へアクセスしない（`StubWeatherProvider`）。
 
 手元には過ぎた日の運航情報がないので、自動テスト（`php bin/phpunit`）の架空のスナップショットで確かめる。仕様は `specs/002-cancellation-outlook/`（手順は `quickstart.md`）。許諾は未確認（検証記録 §11.6）。
 
