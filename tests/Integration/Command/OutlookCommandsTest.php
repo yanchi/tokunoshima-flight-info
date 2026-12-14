@@ -239,10 +239,40 @@ final class OutlookCommandsTest extends KernelTestCase
         $tester = $this->tester('app:outlook:daily-add');
 
         self::assertSame(Command::INVALID, $tester->execute(['date' => '2026-11-15', '--departure' => '1:2']));
+        self::assertSame(Command::INVALID, $tester->execute(['date' => '2026-11-15', '--departure' => '0:0']));
         self::assertSame(Command::INVALID, $tester->execute(['date' => '2026-11-15']));
         self::assertSame(Command::INVALID, $tester->execute(['date' => 'yesterday', '--departure' => '7:1']));
         self::assertSame(Command::FAILURE, $tester->execute(['date' => '2026-11-14', '--departure' => '7:1']));
         self::assertSame(Command::FAILURE, $tester->execute(['date' => '2026-11-16', '--departure' => '7:1']));
+
+        self::assertSame([], self::repository()->dailyCounts());
+    }
+
+    public function testADayIsNotAddedWhileTheCountsAreOff(): void
+    {
+        $this->bootWithSchema();
+        $this->storeDay();
+        $this->tester('app:operation:prune')->execute([]);
+        self::ensureKernelShutdown();
+        self::setEnvironment('', 'cancelled');
+        self::setDailyRecord('1');
+        self::bootKernel();
+
+        $tester = $this->tester('app:outlook:daily-add');
+
+        self::assertSame(Command::FAILURE, $tester->execute(['date' => '2026-11-15', '--departure' => '7:1']));
+        self::assertSame([], self::repository()->dailyCounts());
+    }
+
+    public function testTheLicenceEndPurgeDeletesTheRecordedDaysToo(): void
+    {
+        self::setDailyRecord('1');
+        $this->bootWithSchema();
+        $this->storeDay();
+        $this->tester('app:operation:prune')->execute([]);
+        self::assertNotSame([], self::repository()->dailyCounts());
+
+        self::assertSame(Command::SUCCESS, $this->tester('app:timetable:purge')->execute(['--confirm' => true]));
 
         self::assertSame([], self::repository()->dailyCounts());
     }

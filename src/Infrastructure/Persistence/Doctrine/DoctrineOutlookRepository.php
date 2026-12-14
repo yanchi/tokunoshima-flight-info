@@ -147,6 +147,11 @@ final readonly class DoctrineOutlookRepository implements OutlookRepositoryInter
         ), $rows);
     }
 
+    public function hasDailyRecords(): bool
+    {
+        return false !== $this->connection()->fetchOne('SELECT 1 FROM '.self::DAILY_TABLE.' LIMIT 1');
+    }
+
     public function progress(): OutlookProgress
     {
         $row = $this->connection()->fetchAssociative('SELECT last_counted_date, started_on FROM '.self::STATE_TABLE.' WHERE id = 1');

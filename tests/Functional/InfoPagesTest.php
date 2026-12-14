@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Application\DTO\DayOutcome;
+use App\Domain\Flight\Direction;
+use App\Domain\Flight\ServiceDate;
 use App\Tests\Support\ResetsDatabaseSchema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -204,6 +207,17 @@ final class InfoPagesTest extends WebTestCase
                 $_SERVER[$name] = $_ENV[$name] = '';
             }
         }
+    }
+
+    #[DataProvider('infoPagesAboutStoredData')]
+    public function testKeepsSayingSoWhileRecordedDaysAreStored(string $path): void
+    {
+        $repository = static::getContainer()->get('test.outlook_repository');
+        $repository->addDailyRecord(ServiceDate::fromString('2026-12-01'), [new DayOutcome(Direction::Departure, 3, 0)]);
+
+        $this->client->request('GET', $path);
+
+        self::assertStringContainsString('日付・出発到着ごとの予定便数と欠航便数', (string) $this->client->getResponse()->getContent());
     }
 
     /**

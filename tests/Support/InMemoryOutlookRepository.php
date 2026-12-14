@@ -78,6 +78,11 @@ final class InMemoryOutlookRepository implements OutlookRepositoryInterface
         return $this->daily;
     }
 
+    public function hasDailyRecords(): bool
+    {
+        return [] !== $this->daily;
+    }
+
     public function progress(): OutlookProgress
     {
         return new OutlookProgress($this->last, $this->started);

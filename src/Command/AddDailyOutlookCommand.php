@@ -45,7 +45,7 @@ final class AddDailyOutlookCommand extends Command
         $io = new SymfonyStyle($input, $output);
 
         if (!$this->switch->isEnabled()) {
-            $io->error('OUTLOOK_DAILY_RECORD_ENABLED is off: nothing is recorded.');
+            $io->error('The daily record is off (OUTLOOK_ENABLED and OUTLOOK_DAILY_RECORD_ENABLED): nothing is recorded.');
 
             return Command::FAILURE;
         }
@@ -65,8 +65,8 @@ final class AddDailyOutlookCommand extends Command
             if (null === $value) {
                 continue;
             }
-            if (!\is_string($value) || 1 !== preg_match('/\A(\d{1,3}):(\d{1,3})\z/', $value, $matches) || (int) $matches[2] > (int) $matches[1]) {
-                $io->error(\sprintf('--%s must be scheduled:cancelled, with no more cancelled than scheduled.', $direction->value));
+            if (!\is_string($value) || 1 !== preg_match('/\A(\d{1,3}):(\d{1,3})\z/', $value, $matches) || (int) $matches[1] < 1 || (int) $matches[2] > (int) $matches[1]) {
+                $io->error(\sprintf('--%s must be scheduled:cancelled, with at least one scheduled and no more cancelled than scheduled.', $direction->value));
 
                 return Command::INVALID;
             }

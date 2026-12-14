@@ -48,6 +48,8 @@ interface OutlookRepositoryInterface
      */
     public function dailyCounts(): array;
 
+    public function hasDailyRecords(): bool;
+
     public function progress(): OutlookProgress;
 
     /**

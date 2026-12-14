@@ -220,7 +220,8 @@ VPS の cron から、起動中のコンテナの中で実行する：
 5. 確認：`app:outlook:status` の `Daily record` が `yes`、`Days recorded` が増える。
 
 - 取り出す：`dc exec -T -u www-data app php bin/console app:outlook:daily-export > outlook-daily.csv`（日ごとの値が出るので、cron やログには流さない。リポジトリに入れない）。
-- 止める：`OUTLOOK_DAILY_RECORD_ENABLED` を空にして `dc up -d`。
+- 止める：`OUTLOOK_DAILY_RECORD_ENABLED` を空にして `dc up -d`。行は残るので、残っている間は `/about`・`/sources` の説明も出る。
+- 手で入れるのは、数えたと確かめた日だけ。間違えた値を 1 日だけ直すコマンドはない（`app:outlook:purge` は集計全体を消す）。入れる前に値を見直す。
 - 消す：`app:outlook:purge`（`--weather-only` では消えない。集計全体も消える）。`backups/` に残った分は手で消す。
 
 #### 天気を使った、今日から 7 日先の目安（`specs/003-weather-outlook/`）
