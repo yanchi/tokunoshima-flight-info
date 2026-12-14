@@ -192,7 +192,7 @@ VPS の cron から、起動中のコンテナの中で実行する：
 | 名前 | 内容 |
 | --- | --- |
 | `OUTLOOK_ENABLED` | ちょうど `1` のときだけ、数えて `/outlook` を表示する |
-| `OUTLOOK_CANCELLED_STATUSES` | 欠航と数える状態の値（`OperationStatus` の値、カンマ区切り）。空のときは何も数えない。本番は `cancelled`（欠航の状態値は未観測の仮定。検証記録 §11.9）。変えるときは、先に `app:outlook:purge` |
+| `OUTLOOK_CANCELLED_STATUSES` | 欠航と数える状態の値（`OperationStatus` の値、カンマ区切り）。空のときは何も数えない。本番は `cancelled`（2026-12-13 に観測した。検証記録 §6、§11.9）。変えるときは、先に `app:outlook:purge` |
 | `OUTLOOK_MIN_FLIGHTS` | 表示する最小の予定便数（既定 200） |
 | `OUTLOOK_STAGE_LOW_RATE` / `OUTLOOK_STAGE_HIGH_RATE` | 3 段階の境目（0.02 / 0.05。2026-12-13 に運営者が承認。実測の根拠はない） |
 | `OUTLOOK_STALE_AFTER_DAYS` | 「最後に数えた日」がこの日数を超えて古いときは、`/outlook` に「集計の更新が止まっています」と注記する（既定 7、指定は 2〜31。空・不正なら `/outlook` は 404）。運営者への通知はないので、注記や `app:outlook:status` で気づいたら、cron とログを確かめる |
