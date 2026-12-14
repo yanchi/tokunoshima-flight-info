@@ -41,6 +41,7 @@ final class OutlookCommandsTest extends KernelTestCase
     protected function tearDown(): void
     {
         self::setEnvironment('', '');
+        self::setDailyRecord('');
         Clock::set(new NativeClock());
         parent::tearDown();
         self::deleteOperationDatabase();
@@ -175,6 +176,80 @@ final class OutlookCommandsTest extends KernelTestCase
 
         self::assertSame([], self::repository()->monthlyCounts());
         self::assertNull(self::repository()->progress()->lastCountedDate);
+    }
+
+    public function testRecordsTheFinishedDayOnlyWhileTheDailyRecordIsOn(): void
+    {
+        self::setDailyRecord('1');
+        $this->bootWithSchema();
+        $this->storeDay();
+        $this->tester('app:operation:prune')->execute([]);
+
+        $export = $this->tester('app:outlook:daily-export');
+
+        self::assertSame(Command::SUCCESS, $export->execute([]));
+        self::assertSame(
+            "service_date,direction,scheduled_flights,cancelled_flights\n2026-11-15,arrival,1,0\n2026-11-15,departure,1,1\n",
+            $export->getDisplay(true),
+        );
+        $status = $this->tester('app:outlook:status');
+        $status->execute([]);
+        self::assertMatchesRegularExpression('/Days recorded\s+1/', $status->getDisplay());
+    }
+
+    public function testNoDayIsRecordedByDefault(): void
+    {
+        $this->bootWithSchema();
+        $this->storeDay();
+        $this->tester('app:operation:prune')->execute([]);
+
+        self::assertCount(2, self::repository()->monthlyCounts());
+        self::assertSame([], self::repository()->dailyCounts());
+    }
+
+    public function testADayCountedBeforeTheRecordWasOnCanBeAddedOnce(): void
+    {
+        $this->bootWithSchema();
+        $this->storeDay();
+        $this->tester('app:operation:prune')->execute([]);
+        self::ensureKernelShutdown();
+        self::setDailyRecord('1');
+        self::bootKernel();
+        $tester = $this->tester('app:outlook:daily-add');
+        $input = ['date' => '2026-11-15', '--departure' => '7:1', '--arrival' => '7:0'];
+
+        self::assertSame(Command::SUCCESS, $tester->execute($input));
+        self::assertSame(Command::FAILURE, $tester->execute($input));
+
+        self::assertCount(2, self::repository()->dailyCounts());
+        // The monthly counts are not touched.
+        self::assertSame(1, self::repository()->monthlyCounts()[0]->countedDays);
+    }
+
+    public function testADayIsNotAddedWhenTheInputOrTheSettingIsWrong(): void
+    {
+        $this->bootWithSchema();
+        $this->storeDay();
+        $this->tester('app:operation:prune')->execute([]);
+        $off = $this->tester('app:outlook:daily-add');
+        self::assertSame(Command::FAILURE, $off->execute(['date' => '2026-11-15', '--departure' => '7:1']));
+        self::ensureKernelShutdown();
+        self::setDailyRecord('1');
+        self::bootKernel();
+        $tester = $this->tester('app:outlook:daily-add');
+
+        self::assertSame(Command::INVALID, $tester->execute(['date' => '2026-11-15', '--departure' => '1:2']));
+        self::assertSame(Command::INVALID, $tester->execute(['date' => '2026-11-15']));
+        self::assertSame(Command::INVALID, $tester->execute(['date' => 'yesterday', '--departure' => '7:1']));
+        self::assertSame(Command::FAILURE, $tester->execute(['date' => '2026-11-14', '--departure' => '7:1']));
+        self::assertSame(Command::FAILURE, $tester->execute(['date' => '2026-11-16', '--departure' => '7:1']));
+
+        self::assertSame([], self::repository()->dailyCounts());
+    }
+
+    private static function setDailyRecord(string $enabled): void
+    {
+        $_SERVER['OUTLOOK_DAILY_RECORD_ENABLED'] = $_ENV['OUTLOOK_DAILY_RECORD_ENABLED'] = $enabled;
     }
 
     private function bootWithSchema(): void

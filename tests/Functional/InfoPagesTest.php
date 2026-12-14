@@ -179,4 +179,39 @@ final class InfoPagesTest extends WebTestCase
         self::assertStringNotContainsString('日本航空', $notice->text());
         self::assertStringNotContainsString('JAL', $notice->text());
     }
+
+    #[DataProvider('infoPagesAboutStoredData')]
+    public function testSaysThatDaysAreKeptOnlyWhileTheyAre(string $path): void
+    {
+        $sentence = '日付・出発到着ごとの予定便数と欠航便数';
+        $this->client->request('GET', $path);
+        self::assertStringNotContainsString($sentence, (string) $this->client->getResponse()->getContent());
+
+        static::ensureKernelShutdown();
+        $names = ['OUTLOOK_ENABLED', 'OUTLOOK_DAILY_RECORD_ENABLED'];
+        try {
+            foreach ($names as $name) {
+                $_SERVER[$name] = $_ENV[$name] = '1';
+            }
+            $client = static::createClient();
+            $client->request('GET', $path);
+
+            $html = (string) $client->getResponse()->getContent();
+            self::assertStringContainsString($sentence, $html);
+            self::assertStringNotContainsString('特定の日・便の記録は保存しません', $html);
+        } finally {
+            foreach ($names as $name) {
+                $_SERVER[$name] = $_ENV[$name] = '';
+            }
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function infoPagesAboutStoredData(): iterable
+    {
+        yield 'about' => ['/about'];
+        yield 'sources' => ['/sources'];
+    }
 }

@@ -6,7 +6,9 @@ namespace App\Presentation\Controller;
 
 use App\Application\Gate\TimetablePublication;
 use App\Application\Operation\OperationSwitch;
+use App\Application\Outlook\DailyRecordSwitch;
 use App\Application\Outlook\DayWeatherCategorizer;
+use App\Application\Outlook\OutlookSwitch;
 use App\Application\Outlook\OutlookVisibility;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,6 +21,8 @@ final class InfoController extends AbstractController
         private readonly TimetablePublication $publication,
         private readonly OutlookVisibility $outlookVisibility,
         private readonly DayWeatherCategorizer $weather,
+        private readonly OutlookSwitch $outlook,
+        private readonly DailyRecordSwitch $dailyRecord,
     ) {
     }
 
@@ -37,7 +41,7 @@ final class InfoController extends AbstractController
     /**
      * What the pages say depends on what is switched on.
      *
-     * @return array{operation_enabled: bool, timetable_automatic: bool, outlook_enabled: bool, weather_enabled: bool}
+     * @return array{operation_enabled: bool, timetable_automatic: bool, outlook_enabled: bool, weather_enabled: bool, daily_record: bool}
      */
     private function switches(): array
     {
@@ -46,6 +50,8 @@ final class InfoController extends AbstractController
             'timetable_automatic' => $this->publication->isAutomatic(),
             'outlook_enabled' => $this->outlookVisibility->isVisible(),
             'weather_enabled' => $this->outlookVisibility->isVisible() && $this->weather->isActive(),
+            // Recording does not depend on /outlook being shown.
+            'daily_record' => $this->outlook->isEnabled() && $this->dailyRecord->isEnabled(),
         ];
     }
 }
