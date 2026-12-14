@@ -190,8 +190,8 @@ final class DoctrineOutlookRepositoryTest extends KernelTestCase
     {
         $this->repository->addDay(ServiceDate::fromString('2026-12-01'), [new DayOutcome(Direction::Departure, 3, 1)]);
 
-        self::assertSame(['outlook_monthly_count' => 1, 'outlook_weather_count' => 0, 'outlook_state' => 1], $this->repository->purgeAll());
-        self::assertSame(['outlook_monthly_count' => 0, 'outlook_weather_count' => 0, 'outlook_state' => 0], $this->repository->purgeAll());
+        self::assertSame(['outlook_monthly_count' => 1, 'outlook_weather_count' => 0, 'outlook_daily_count' => 0, 'outlook_state' => 1], $this->repository->purgeAll());
+        self::assertSame(['outlook_monthly_count' => 0, 'outlook_weather_count' => 0, 'outlook_daily_count' => 0, 'outlook_state' => 0], $this->repository->purgeAll());
         self::assertSame([], $this->repository->monthlyCounts());
         self::assertNull($this->repository->progress()->startedOn);
     }
@@ -211,11 +211,57 @@ final class DoctrineOutlookRepositoryTest extends KernelTestCase
         }
     }
 
+    public function testKeepsTheDayOnlyWhenAskedTo(): void
+    {
+        $this->repository->addDay(ServiceDate::fromString('2026-12-01'), [new DayOutcome(Direction::Departure, 3, 1)]);
+        $this->repository->addDay(ServiceDate::fromString('2026-12-02'), [new DayOutcome(Direction::Departure, 4, 2)], null, true);
+
+        $counts = $this->repository->dailyCounts();
+        self::assertCount(1, $counts);
+        self::assertSame('2026-12-02', $counts[0]->date->toString());
+        self::assertSame([Direction::Departure, 4, 2], [$counts[0]->direction, $counts[0]->scheduledFlights, $counts[0]->cancelledFlights]);
+    }
+
+    public function testAFailureToKeepTheDayStillCountsIt(): void
+    {
+        $connection = self::getContainer()->get('doctrine.dbal.default_connection');
+        // The second direction fails, so the first row of the day must go too.
+        $connection->executeStatement('CREATE TRIGGER fail_daily BEFORE INSERT ON outlook_daily_count WHEN NEW.direction = \'arrival\' BEGIN SELECT RAISE(ABORT, \'test failure\'); END');
+
+        $added = $this->repository->addDay(ServiceDate::fromString('2026-12-01'), [new DayOutcome(Direction::Departure, 3, 1), new DayOutcome(Direction::Arrival, 3, 0)], null, true);
+
+        self::assertTrue($added);
+        self::assertCount(2, $this->repository->monthlyCounts());
+        self::assertSame('2026-12-01', $this->repository->progress()->lastCountedDate?->toString());
+        self::assertSame([], $this->repository->dailyCounts());
+    }
+
+    public function testADayRecordedByHandIsNotOverwritten(): void
+    {
+        $day = ServiceDate::fromString('2026-12-01');
+
+        self::assertTrue($this->repository->addDailyRecord($day, [new DayOutcome(Direction::Departure, 3, 1)]));
+        self::assertFalse($this->repository->addDailyRecord($day, [new DayOutcome(Direction::Arrival, 9, 9)]));
+
+        self::assertCount(1, $this->repository->dailyCounts());
+    }
+
+    public function testPurgingTheWeatherKeepsTheDaysAndPurgingAllDeletesThem(): void
+    {
+        $this->repository->addDay(ServiceDate::fromString('2026-12-01'), [new DayOutcome(Direction::Departure, 3, 1)], null, true);
+
+        $this->repository->purgeWeather();
+        self::assertCount(1, $this->repository->dailyCounts());
+
+        self::assertSame(1, $this->repository->purgeAll()['outlook_daily_count']);
+        self::assertSame([], $this->repository->dailyCounts());
+    }
+
     public function testNoColumnHoldsAFlightOrAStatus(): void
     {
         $connection = self::getContainer()->get('doctrine.dbal.default_connection');
         $columns = [];
-        foreach (['outlook_monthly_count', 'outlook_weather_count', 'outlook_state'] as $table) {
+        foreach (['outlook_monthly_count', 'outlook_weather_count', 'outlook_daily_count', 'outlook_state'] as $table) {
             foreach ($connection->fetchAllAssociative('PRAGMA table_info('.$table.')') as $column) {
                 $columns[] = \sprintf('%s.%s', $table, \is_string($column['name']) ? $column['name'] : '?');
             }
@@ -227,6 +273,7 @@ final class DoctrineOutlookRepositoryTest extends KernelTestCase
             'outlook_weather_count.scheme', 'outlook_weather_count.year_month', 'outlook_weather_count.category', 'outlook_weather_count.direction', 'outlook_weather_count.scheduled_flights',
             'outlook_weather_count.cancelled_flights', 'outlook_weather_count.counted_days',
             'outlook_state.id', 'outlook_state.last_counted_date', 'outlook_state.started_on',
+            'outlook_daily_count.service_date', 'outlook_daily_count.direction', 'outlook_daily_count.scheduled_flights', 'outlook_daily_count.cancelled_flights',
         ], $columns);
     }
 }

@@ -10,6 +10,7 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 
 /**
  * The purge rewrites the database file, so a deleted row's bytes are gone
@@ -29,6 +30,7 @@ final class DoctrineOutlookRepositoryFileTest extends TestCase
         $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $this->path]);
         $this->connection->executeStatement('CREATE TABLE outlook_monthly_count (year_month VARCHAR(7) NOT NULL, direction VARCHAR(16) NOT NULL, scheduled_flights INTEGER NOT NULL, cancelled_flights INTEGER NOT NULL, counted_days INTEGER NOT NULL, PRIMARY KEY (year_month, direction))');
         $this->connection->executeStatement('CREATE TABLE outlook_weather_count (scheme VARCHAR(32) NOT NULL, year_month VARCHAR(7) NOT NULL, category VARCHAR(16) NOT NULL, direction VARCHAR(16) NOT NULL, scheduled_flights INTEGER NOT NULL, cancelled_flights INTEGER NOT NULL, counted_days INTEGER NOT NULL, PRIMARY KEY (scheme, year_month, category, direction))');
+        $this->connection->executeStatement('CREATE TABLE outlook_daily_count (service_date DATE NOT NULL, direction VARCHAR(16) NOT NULL, scheduled_flights INTEGER NOT NULL, cancelled_flights INTEGER NOT NULL, PRIMARY KEY (service_date, direction))');
         $this->connection->executeStatement('CREATE TABLE outlook_state (id SMALLINT NOT NULL, last_counted_date DATE DEFAULT NULL, started_on DATE DEFAULT NULL, PRIMARY KEY (id))');
     }
 
@@ -79,9 +81,9 @@ final class DoctrineOutlookRepositoryFileTest extends TestCase
         $this->connection->executeStatement('PRAGMA secure_delete = 0');
         $entityManager = $this->createStub(EntityManagerInterface::class);
         $entityManager->method('getConnection')->willReturn($this->connection);
-        $deleted = new DoctrineOutlookRepository($entityManager)->purgeAll();
+        $deleted = new DoctrineOutlookRepository($entityManager, new NullLogger())->purgeAll();
 
-        self::assertSame(['outlook_monthly_count' => 1, 'outlook_weather_count' => 0, 'outlook_state' => 0], $deleted);
+        self::assertSame(['outlook_monthly_count' => 1, 'outlook_weather_count' => 0, 'outlook_daily_count' => 0, 'outlook_state' => 0], $deleted);
         // Read while the connection is still open. Closing the last connection
         // checkpoints the WAL by itself, which would hide a missing checkpoint
         // in the purge (a web or cron connection may be open in production).

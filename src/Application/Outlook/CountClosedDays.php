@@ -36,6 +36,7 @@ final readonly class CountClosedDays
         private ClockInterface $clock,
         private LoggerInterface $logger,
         private ?DayWeatherCategorizer $weather = null,
+        private ?DailyRecordSwitch $dailyRecord = null,
     ) {
     }
 
@@ -122,7 +123,7 @@ final readonly class CountClosedDays
             $category = $weatherByDay[$day->toString()] ?? null;
             $scheme = $this->weather?->fingerprint();
             $dayCategory = null === $category || null === $scheme ? null : new DayCategory($category, $scheme);
-            if ($this->repository->addDay($day, $outcomes, $dayCategory)) {
+            if ($this->repository->addDay($day, $outcomes, $dayCategory, true === $this->dailyRecord?->isEnabled())) {
                 $counted += \count($outcomes);
                 if (null === $category && true === $this->weather?->isActive()) {
                     ++$withoutWeather;

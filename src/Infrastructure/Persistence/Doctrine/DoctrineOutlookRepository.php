@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Persistence\Doctrine;
 
+use App\Application\DTO\DailyCount;
 use App\Application\DTO\DayCategory;
+use App\Application\DTO\DayOutcome;
 use App\Application\DTO\MonthlyCount;
 use App\Application\DTO\OutlookProgress;
 use App\Application\DTO\WeatherCount;
@@ -16,6 +18,7 @@ use App\Domain\Outlook\WeatherCategory;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * SQL on the entities' tables: an addition is one statement per row, which
@@ -26,16 +29,19 @@ final readonly class DoctrineOutlookRepository implements OutlookRepositoryInter
     private const COUNT_TABLE = 'outlook_monthly_count';
     private const STATE_TABLE = 'outlook_state';
     private const WEATHER_TABLE = 'outlook_weather_count';
+    private const DAILY_TABLE = 'outlook_daily_count';
 
-    public function __construct(private EntityManagerInterface $entityManager)
+    public function __construct(private EntityManagerInterface $entityManager, private LoggerInterface $logger)
     {
     }
 
-    public function addDay(ServiceDate $day, array $outcomes, ?DayCategory $weather = null): bool
+    public function addDay(ServiceDate $day, array $outcomes, ?DayCategory $weather = null, bool $recordDay = false): bool
     {
         $yearMonth = substr($day->toString(), 0, 7);
 
-        return $this->connection()->transactional(static function (Connection $connection) use ($day, $outcomes, $yearMonth, $weather): bool {
+        $logger = $this->logger;
+
+        return $this->connection()->transactional(static function (Connection $connection) use ($day, $outcomes, $yearMonth, $weather, $recordDay, $logger): bool {
             $state = $connection->fetchAssociative('SELECT last_counted_date, started_on FROM '.self::STATE_TABLE.' WHERE id = 1');
             $last = \is_array($state) && \is_string($state['last_counted_date']) ? $state['last_counted_date'] : null;
             // Never twice, and never a day that is older than the last one.
@@ -100,8 +106,50 @@ final readonly class DoctrineOutlookRepository implements OutlookRepositoryInter
                 ], ['id' => 1]);
             }
 
+            if ($recordDay) {
+                try {
+                    // A savepoint of its own: what fails here is undone alone,
+                    // and the counts above are still committed (specs/005 FR-007).
+                    $connection->transactional(static function (Connection $connection) use ($day, $outcomes): void {
+                        self::insertDay($connection, $day, $outcomes);
+                    });
+                } catch (\Throwable $e) {
+                    // The class only: a driver message may quote values.
+                    $logger->error('The numbers of the day could not be recorded ({exception}, code {code}).', ['exception' => $e::class, 'code' => $e->getCode()]);
+                }
+            }
+
             return true;
         });
+    }
+
+    public function addDailyRecord(ServiceDate $day, array $outcomes): bool
+    {
+        return $this->connection()->transactional(static function (Connection $connection) use ($day, $outcomes): bool {
+            if (false !== $connection->fetchOne('SELECT 1 FROM '.self::DAILY_TABLE.' WHERE service_date = ?', [$day->toString()])) {
+                return false;
+            }
+            self::insertDay($connection, $day, $outcomes);
+
+            return true;
+        });
+    }
+
+    public function dailyCounts(): array
+    {
+        $rows = $this->connection()->fetchAllAssociative('SELECT service_date, direction, scheduled_flights, cancelled_flights FROM '.self::DAILY_TABLE.' ORDER BY service_date, direction');
+
+        return array_map(static fn (array $row): DailyCount => new DailyCount(
+            ServiceDate::fromString(self::string($row['service_date'])),
+            Direction::from(self::string($row['direction'])),
+            self::int($row['scheduled_flights']),
+            self::int($row['cancelled_flights']),
+        ), $rows);
+    }
+
+    public function hasDailyRecords(): bool
+    {
+        return false !== $this->connection()->fetchOne('SELECT 1 FROM '.self::DAILY_TABLE.' LIMIT 1');
     }
 
     public function progress(): OutlookProgress
@@ -169,7 +217,7 @@ final readonly class DoctrineOutlookRepository implements OutlookRepositoryInter
 
         $deleted = $connection->transactional(static function (Connection $connection): array {
             $deleted = [];
-            foreach ([self::COUNT_TABLE, self::WEATHER_TABLE, self::STATE_TABLE] as $table) {
+            foreach ([self::COUNT_TABLE, self::WEATHER_TABLE, self::DAILY_TABLE, self::STATE_TABLE] as $table) {
                 $deleted[$table] = (int) $connection->executeStatement('DELETE FROM '.$table);
             }
 
@@ -179,6 +227,21 @@ final readonly class DoctrineOutlookRepository implements OutlookRepositoryInter
         $this->reclaim($connection, $deleted);
 
         return $deleted;
+    }
+
+    /**
+     * @param non-empty-list<DayOutcome> $outcomes
+     */
+    private static function insertDay(Connection $connection, ServiceDate $day, array $outcomes): void
+    {
+        foreach ($outcomes as $outcome) {
+            $connection->insert(self::DAILY_TABLE, [
+                'service_date' => $day->toString(),
+                'direction' => $outcome->direction->value,
+                'scheduled_flights' => $outcome->scheduledFlights,
+                'cancelled_flights' => $outcome->cancelledFlights,
+            ]);
+        }
     }
 
     /**

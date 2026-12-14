@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Port;
 
+use App\Application\DTO\DailyCount;
 use App\Application\DTO\DayCategory;
 use App\Application\DTO\DayOutcome;
 use App\Application\DTO\MonthlyCount;
@@ -23,13 +24,31 @@ interface OutlookRepositoryInterface
      * last counted day, in one transaction. A day that is not later than the
      * last counted day is not added (never counted twice).
      *
-     * @param non-empty-list<DayOutcome> $outcomes at most one per direction
-     * @param ?DayCategory               $weather  the weather category of the day, when it is known: the same
-     *                                             numbers are then added to the counts of that category too
+     * @param non-empty-list<DayOutcome> $outcomes  at most one per direction
+     * @param ?DayCategory               $weather   the weather category of the day, when it is known: the same
+     *                                              numbers are then added to the counts of that category too
+     * @param bool                       $recordDay keeps the numbers of the day itself too (specs/005). A failure
+     *                                              to keep them never stops the counts from being added
      *
      * @return bool whether the day was added
      */
-    public function addDay(ServiceDate $day, array $outcomes, ?DayCategory $weather = null): bool;
+    public function addDay(ServiceDate $day, array $outcomes, ?DayCategory $weather = null, bool $recordDay = false): bool;
+
+    /**
+     * Keeps the numbers of a day that was counted before it was recorded.
+     *
+     * @param non-empty-list<DayOutcome> $outcomes at most one per direction
+     *
+     * @return bool false, and nothing is written, when the day has a record already
+     */
+    public function addDailyRecord(ServiceDate $day, array $outcomes): bool;
+
+    /**
+     * @return list<DailyCount> ordered by date and direction
+     */
+    public function dailyCounts(): array;
+
+    public function hasDailyRecords(): bool;
 
     public function progress(): OutlookProgress;
 

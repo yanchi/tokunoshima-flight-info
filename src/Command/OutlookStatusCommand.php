@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Application\Outlook\DailyRecordSwitch;
 use App\Application\Outlook\OutlookSwitch;
 use App\Application\Port\OutlookRepositoryInterface;
 use App\Domain\Outlook\CancellationDefinition;
@@ -24,6 +25,7 @@ final class OutlookStatusCommand extends Command
         private readonly OutlookSwitch $switch,
         private readonly CancellationDefinition $definition,
         private readonly OutlookRepositoryInterface $repository,
+        private readonly DailyRecordSwitch $dailyRecord,
     ) {
         parent::__construct();
     }
@@ -35,6 +37,7 @@ final class OutlookStatusCommand extends Command
         try {
             $progress = $this->repository->progress();
             $counts = $this->repository->monthlyCounts();
+            $recordedDays = \count(array_unique(array_map(static fn ($count): string => $count->date->toString(), $this->repository->dailyCounts())));
         } catch (\Throwable $e) {
             $io->error(\sprintf('The counts could not be read (%s).', $e::class));
 
@@ -46,6 +49,8 @@ final class OutlookStatusCommand extends Command
             ['Cancellation defined' => $this->definition->isInvalid() ? 'no (the setting has an unknown value)' : ($this->definition->isEmpty() ? 'no (nothing is counted)' : 'yes')],
             ['Last counted day' => $progress->lastCountedDate?->toString() ?? '-'],
             ['Counting started on' => $progress->startedOn?->toString() ?? '-'],
+            ['Daily record' => $this->dailyRecord->isEnabled() ? 'yes' : 'no'],
+            ['Days recorded' => (string) $recordedDays],
         );
         $io->table(
             ['Month', 'Direction', 'Counted days', 'Scheduled', 'Cancelled'],

@@ -7,6 +7,7 @@ namespace App\Infrastructure\Persistence\Doctrine;
 use App\Application\Port\TimetableDataPurgerInterface;
 use App\Application\Purge\TimetablePurgeResult;
 use App\Application\Purge\TimetableSpaceNotReclaimed;
+use App\Infrastructure\Persistence\Doctrine\Entity\OutlookDailyCount;
 use App\Infrastructure\Persistence\Doctrine\Entity\OutlookMonthlyCount;
 use App\Infrastructure\Persistence\Doctrine\Entity\OutlookState;
 use App\Infrastructure\Persistence\Doctrine\Entity\OutlookWeatherCount;
@@ -30,6 +31,7 @@ final readonly class DoctrineTimetableDataPurger implements TimetableDataPurgerI
     public const ENTITIES = [
         OutlookMonthlyCount::class,
         OutlookWeatherCount::class,
+        OutlookDailyCount::class,
         OutlookState::class,
         TimetableGateManualWithdrawal::class,
         TimetableGateWithdrawal::class,

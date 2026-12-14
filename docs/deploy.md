@@ -209,6 +209,21 @@ VPS の cron から、起動中のコンテナの中で実行する：
 - 保存した集計を消す：`dc exec -u www-data app php bin/console app:outlook:purge`（停止中でも実行できる。何度実行してもよい。失敗したら再実行する（行は消えていて、ファイルの書き直しだけが失敗したときも失敗で終わる。ほかの接続が DB を読んでいる間は、書き直しが待たされて失敗することがある）。SQLite のファイルは `VACUUM` で書き直すので、消した行のバイトは残らない）。
 - **`backups/` の集計は消えない。** 集計は時刻表と同じ DB（`tkn.db`）にあるので、リリース手順で取るバックアップ（`backups/`、コンテナ内の `/tmp/tkn-backup.db`）に入る。ODPT から指摘を受けて消すときは、`app:outlook:purge` の後に、集計を含む古いバックアップも消す（バックアップに含めてよいかは U-B。有効にする前に運営者が決める。`tasks.md` T034）。許諾が終わるときの一括削除（`app:timetable:purge --confirm`）も、この集計を消す。
 
+#### 日ごとの欠航便数の記録（`specs/005-daily-cancellation-record/`）
+
+既定は無効。ODPT の許諾は未確認（検証記録 §11.11）。欠航のしやすさ（`OUTLOOK_ENABLED=1`）が有効なときだけ書く。
+
+1. 有効にする前に、`/about`・`/sources` の文言を確認する。
+2. 通常のリリース手順でデプロイする（マイグレーションで `outlook_daily_count` が増える）。
+3. `.env.production` に `OUTLOOK_DAILY_RECORD_ENABLED=1` を書き、`dc up -d` する。
+4. 2026-12-13 の分を 1 回入れる：`dc exec -u www-data app php bin/console app:outlook:daily-add 2026-12-13 --departure=7:1 --arrival=7:0`
+5. 確認：`app:outlook:status` の `Daily record` が `yes`、`Days recorded` が増える。
+
+- 取り出す：`dc exec -T -u www-data app php bin/console app:outlook:daily-export > outlook-daily.csv`（日ごとの値が出るので、cron やログには流さない。リポジトリに入れない）。
+- 止める：`OUTLOOK_DAILY_RECORD_ENABLED` を空にして `dc up -d`。行は残るので、残っている間は `/about`・`/sources` の説明も出る。
+- 手で入れるのは、数えたと確かめた日だけ。間違えた値を 1 日だけ直すコマンドはない（`app:outlook:purge` は集計全体を消す）。入れる前に値を見直す。
+- 消す：`app:outlook:purge`（`--weather-only` では消えない。集計全体も消える）。`backups/` に残った分は手で消す。
+
 #### 天気を使った、今日から 7 日先の目安（`specs/003-weather-outlook/`）
 
 既定は無効。**欠航のしやすさ（上）が有効なときだけ**使える。気象業務法 第17条は未確認のまま、運営者が受け入れた（検証記録 §11.7）。

@@ -30,6 +30,7 @@ parameters:
     # Cancellation outlook (specs/002-cancellation-outlook). Off unless
     # OUTLOOK_ENABLED is exactly '1'. Raw strings, validated in the domain.
     env(OUTLOOK_ENABLED): ''
+    env(OUTLOOK_DAILY_RECORD_ENABLED): ''
     env(OUTLOOK_CANCELLED_STATUSES): ''
     env(OUTLOOK_MIN_FLIGHTS): '200'
     env(OUTLOOK_STAGE_LOW_RATE): '0.02'
@@ -120,6 +121,14 @@ services:
     App\Application\Outlook\OutlookSwitch:
         arguments:
             $enabled: '%env(OUTLOOK_ENABLED)%'
+
+    App\Application\Outlook\DailyRecordSwitch:
+        arguments:
+            $enabled: '%env(OUTLOOK_DAILY_RECORD_ENABLED)%'
+
+    App\Infrastructure\Persistence\Doctrine\DoctrineOutlookRepository:
+        arguments:
+            $logger: '@monolog.logger.operation_sync'
 
     App\Domain\Outlook\CancellationDefinition:
         arguments:
