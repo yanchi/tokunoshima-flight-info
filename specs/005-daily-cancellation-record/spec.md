@@ -1,6 +1,6 @@
 # Feature Specification: 日ごとの欠航便数の記録
 
-**Feature Branch**: `005-daily-cancellation-record` | **Created**: 2026-12-14 | **Status**: 2026-12-14 に運営者が承認し、実装した（本番では未有効） | **前提**: [002-cancellation-outlook](../002-cancellation-outlook/spec.md)
+**Feature Branch**: `005-daily-cancellation-record` | **Created**: 2026-12-14 | **Status**: 2026-12-14 に運営者が承認し、実装し、同日に本番で有効にした | **前提**: [002-cancellation-outlook](../002-cancellation-outlook/spec.md)
 
 ## 目的
 
@@ -27,7 +27,7 @@
 
 ## 2026-12-13 の分
 
-入れる（2026-12-14 運営者決定：出発 7 便中 1 便欠航、到着 7 便中 0 便。検証記録 §6）。有効にした後に `app:outlook:daily-add` で 1 回入れる。2026-12-14 以降で記録を始める前の日も、`app:outlook:status` の月ごとの値の増えた分が分かれば、同じコマンドで入れられる。
+入れる（2026-12-14 運営者決定：出発 7 便中 1 便欠航、到着 7 便中 0 便。検証記録 §6）。2026-12-14 の有効化の後に `app:outlook:daily-add` で入れた。2026-12-14 以降で記録を始める前の日も、`app:outlook:status` の月ごとの値の増えた分が分かれば、同じコマンドで入れられる。
 
 ## 将来の AI 分析について
 
@@ -49,7 +49,7 @@
 
 許諾は未確認のまま（検証記録 §11.11）。
 
-## 本番で有効にする前に（運営者）
+## 本番で有効にする前の確認（2026-12-14 に実施して有効にした）
 
 - `/about`・`/sources` の文言を確認する（FR-004）。
 - 手順は `docs/deploy.md`「日ごとの欠航便数の記録」。
