@@ -44,6 +44,8 @@ final class InMemoryOutlookRepository implements OutlookRepositoryInterface
     public bool $failAccuracy = false;
     /** @var bool a failure of deleting the notes of the days that are over */
     public bool $failNoteDeletion = false;
+    public bool $failNoteSave = false;
+    public bool $failAccuracyRead = false;
 
     public function addDay(ServiceDate $day, array $outcomes, ?DayCategory $weather = null, bool $recordDay = false, bool $recordAccuracy = false): bool
     {
@@ -107,6 +109,9 @@ final class InMemoryOutlookRepository implements OutlookRepositoryInterface
 
     public function saveStageNote(StageNote $note): void
     {
+        if ($this->failNoteSave) {
+            throw new \RuntimeException('ZZ1003 テスト用の失敗', 8);
+        }
         $this->removeNote($note->day, $note->direction);
         $this->notes[] = $note;
         ++$this->noteWrites;
@@ -114,7 +119,8 @@ final class InMemoryOutlookRepository implements OutlookRepositoryInterface
 
     public function deleteStageNote(ServiceDate $day, Direction $direction): void
     {
-        // Counted only when there was a row to delete, as a real DELETE of no row is no write.
+        // Counted only when there was a row to delete (a real DELETE of no row still takes the
+        // write lock; the count is of changes, which is what the tests look at).
         if ($this->removeNote($day, $direction)) {
             ++$this->noteWrites;
         }
@@ -154,6 +160,10 @@ final class InMemoryOutlookRepository implements OutlookRepositoryInterface
 
     public function stageNoteCount(): int
     {
+        if ($this->failAccuracyRead) {
+            throw new \RuntimeException('ZZ1004 テスト用の失敗', 9);
+        }
+
         return \count($this->notes);
     }
 

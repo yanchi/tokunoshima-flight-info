@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Tests\Integration\Command;
 
 use App\Application\DTO\OperationSnapshot;
+use App\Application\DTO\StageNote;
 use App\Application\Port\OperationStoreInterface;
 use App\Application\Port\OutlookRepositoryInterface;
 use App\Domain\Flight\Direction;
 use App\Domain\Flight\OperationStatus;
 use App\Domain\Flight\ServiceDate;
+use App\Domain\Outlook\OutlookStage;
 use App\Tests\Support\FictionalOperation;
 use App\Tests\Support\ResetsDatabaseSchema;
 use App\Tests\Support\ResetsOperationStore;
@@ -78,6 +80,32 @@ final class OutlookCommandsTest extends KernelTestCase
             self::assertSame([], self::store()->findClosedSnapshots(ServiceDate::fromString('2026-11-16')));
         } finally {
             $_SERVER['OPERATION_STATUS_ENABLED'] = $_ENV['OPERATION_STATUS_ENABLED'] = '';
+        }
+    }
+
+    public function testTheStageNoteOfTheFinishedDayIsCountedBeforeItIsDeleted(): void
+    {
+        // The real container: the switch, the repository and the counting are wired together.
+        foreach (['OUTLOOK_ACCURACY_ENABLED', 'OUTLOOK_WEATHER_ENABLED', 'OPERATION_STATUS_ENABLED'] as $name) {
+            $_SERVER[$name] = $_ENV[$name] = '1';
+        }
+        try {
+            $this->bootWithSchema();
+            $this->storeDay();
+            self::repository()->saveStageNote(new StageNote(ServiceDate::fromString('2026-11-15'), Direction::Departure, OutlookStage::Few, '40-55-5000', '0.02-0.05'));
+            self::repository()->saveStageNote(new StageNote(ServiceDate::fromString('2026-11-10'), Direction::Arrival, OutlookStage::Many, '40-55-5000', '0.02-0.05'));
+
+            self::assertSame(Command::SUCCESS, $this->tester('app:operation:prune')->execute([]));
+
+            $counts = self::repository()->accuracyCounts();
+            self::assertCount(1, $counts);
+            self::assertSame([OutlookStage::Few, 1, 1, 1], [$counts[0]->stage, $counts[0]->scheduledFlights, $counts[0]->cancelledFlights, $counts[0]->countedDays]);
+            // The counted day's note, and the note of a day that was never counted, are gone.
+            self::assertSame(0, self::repository()->stageNoteCount());
+        } finally {
+            foreach (['OUTLOOK_ACCURACY_ENABLED', 'OUTLOOK_WEATHER_ENABLED', 'OPERATION_STATUS_ENABLED'] as $name) {
+                $_SERVER[$name] = $_ENV[$name] = '';
+            }
         }
     }
 

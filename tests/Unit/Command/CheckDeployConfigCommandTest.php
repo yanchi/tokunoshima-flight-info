@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Command;
 
 use App\Application\Operation\OperationSwitch;
+use App\Application\Outlook\AccuracySwitch;
 use App\Application\Outlook\OutlookSwitch;
+use App\Application\Outlook\OutlookVisibility;
 use App\Application\Outlook\WeatherForecastStore;
 use App\Application\Outlook\WeatherSwitch;
 use App\Command\CheckDeployConfigCommand;
@@ -192,6 +194,32 @@ final class CheckDeployConfigCommandTest extends TestCase
         self::assertSame('', $tester->getErrorOutput());
     }
 
+    public function testAccuracyIsNotCheckedWhileItIsOff(): void
+    {
+        $tester = new CommandTester(self::build());
+
+        self::assertSame(Command::SUCCESS, $tester->execute([], ['capture_stderr_separately' => true]));
+        self::assertSame('', $tester->getErrorOutput());
+    }
+
+    public function testOnlyWarnsWhenTheAccuracyIsOnWhileItCannotWork(): void
+    {
+        // The weather is off: nothing is noted, but the container must start.
+        $tester = new CommandTester(self::build(enabled: '1', key: 'test-key', outlook: '1', cancelled: 'cancelled', accuracy: '1'));
+
+        self::assertSame(Command::SUCCESS, $tester->execute([], ['capture_stderr_separately' => true]));
+        self::assertStringContainsString('OUTLOOK_ACCURACY_ENABLED is on while', $tester->getErrorOutput());
+        self::assertStringNotContainsString('Unset or invalid', $tester->getErrorOutput());
+    }
+
+    public function testNoWarningWhenTheAccuracyIsOnAndCanWork(): void
+    {
+        $tester = new CommandTester(self::build(enabled: '1', key: 'test-key', outlook: '1', cancelled: 'cancelled', weather: '1', accuracy: '1'));
+
+        self::assertSame(Command::SUCCESS, $tester->execute([], ['capture_stderr_separately' => true]));
+        self::assertSame('', $tester->getErrorOutput());
+    }
+
     public function testPassesWhenTheOutlookIsOnAndSet(): void
     {
         $tester = new CommandTester(self::build(enabled: '1', key: 'test-key', outlook: '1', cancelled: 'cancelled'));
@@ -278,7 +306,14 @@ final class CheckDeployConfigCommandTest extends TestCase
         string $windy = '40',
         string $weatherMaxAge = '43200',
         string $staleAfterDays = '7',
+        string $accuracy = '',
     ): CheckDeployConfigCommand {
+        $outlookSwitch = new OutlookSwitch($outlook);
+        $operationSwitch = new OperationSwitch($enabled);
+        $scale = new OutlookStageScale('200', $lowRate, '0.05');
+        $definition = new CancellationDefinition($cancelled);
+        $staleness = new CountingStaleness($staleAfterDays);
+
         return new CheckDeployConfigCommand(
             $environment,
             $secret,
@@ -286,18 +321,20 @@ final class CheckDeployConfigCommandTest extends TestCase
             $from,
             $dsn,
             $thresholds ?? new TimetableFreshnessPolicy('259200', '604800'),
-            new OperationSwitch($enabled),
+            $operationSwitch,
             new OperationFreshnessPolicy($maxAge, $tolerance),
             $key,
             $operationUrl,
             $timetableUrl,
-            new OutlookSwitch($outlook),
-            new CancellationDefinition($cancelled),
-            new OutlookStageScale('200', $lowRate, '0.05'),
+            $outlookSwitch,
+            $definition,
+            $scale,
             new WeatherSwitch($weather),
             new WeatherCategoryScheme($windy, '55', '5000'),
             new WeatherForecastStore(new ArrayAdapter(), new MockClock(), $weatherMaxAge),
-            new CountingStaleness($staleAfterDays),
+            $staleness,
+            $accuracy,
+            new AccuracySwitch($accuracy, new OutlookVisibility($outlookSwitch, $operationSwitch, $scale, $definition, $staleness), new WeatherSwitch($weather)),
         );
     }
 }
