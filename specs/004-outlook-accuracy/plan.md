@@ -51,7 +51,7 @@
 1. **控えを取る場所**：`RefreshWeatherForecast` が予報を保存した直後に、`GetWeatherOutlook` の結果（画面に出る段階そのもの）から、翌日の出発・到着の段階を取る。画面と同じ計算を使うので、「画面に出した段階」と食い違わない。段階が出ない（`null`）方向は控えない（FR-003）。
 2. **足す場所**：`DoctrineOutlookRepository::addDay` の中。003 の天気の区分、005 の日ごとの記録と同じく、集計と同じトランザクションの中で、**savepoint で囲んだ別の処理**にする。失敗しても月ごとの集計は確定する（FR-006。005 FR-007 と同じ形）。
 3. **控えを消す場所**：`CountClosedDays` が日を数え終わった後に、`service_date < 今日` の控えをすべて消す（数えられなかった日も消える）。
-4. **境目の区別（FR-001）**：集計の行に、003 の天気の境目の指紋（`scheme`）と、段階の境目（`OUTLOOK_LOW_RATE`・`OUTLOOK_HIGH_RATE` から作る文字列。`OutlookStageScale::fingerprint()` を足す）の両方を持たせ、違う行は足し合わせない。下限（`OUTLOOK_MIN_FLIGHTS`）は、段階を出すかどうかだけに効くので、指紋に含めない。
+4. **境目の区別（FR-001）**：集計の行に、003 の天気の境目の指紋（`scheme`）と、段階の境目（`OUTLOOK_STAGE_LOW_RATE`・`OUTLOOK_STAGE_HIGH_RATE` から作る文字列。`OutlookStageScale::fingerprint()` を足す）の両方を持たせ、違う行は足し合わせない。下限（`OUTLOOK_MIN_FLIGHTS`）は、段階を出すかどうかだけに効くので、指紋に含めない。
 5. **有効化**：`OUTLOOK_ACCURACY_ENABLED=1`（既定は空）。天気の機能（`WeatherSwitch`）が無効のときは無効。`DailyRecordSwitch` と同じ形の `AccuracySwitch` を足す。
 6. **停止・削除（FR-005）**：`OutlookRepositoryInterface::purgeWeather()`（`--weather-only`）と `purgeAll()`、許諾終了時の `DoctrineTimetableDataPurger::ENTITIES` に、2 つのテーブルを足す。
 7. **見るための出力（FR-004）**：`app:outlook:status` に、段階ごとの表（年月・方向・段階・日数・予定便数・欠航便数・欠航の割合）と、控えの行数（件数だけ）を足す。日ごとの結果は出さない。割合は表示するだけで、見直しの判断はしない（運営者が行う）。

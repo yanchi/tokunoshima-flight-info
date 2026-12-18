@@ -11,7 +11,7 @@ vendor/bin/phpstan analyse --memory-limit=1G
 vendor/bin/php-cs-fixer fix --dry-run --diff
 composer lint
 ```
-期待：すべて成功。確かめる場面（内容は `tasks.md`）：
+期待：すべて成功。確かめる場面（内容は、`/speckit-tasks` で作る `tasks.md`）：
 - 段階が出る日は控えが残り、出ない日は残らない（FR-003）
 - 同じ日・方向の控えは上書きされる（最後の値）
 - 数えると、控えの段階の行に予定・欠航・1 日が足され、控えが消える

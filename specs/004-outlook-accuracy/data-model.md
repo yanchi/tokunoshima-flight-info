@@ -1,6 +1,6 @@
 # Data Model: 天気を使った目安の当たり外れの記録
 
-保存先は時刻表と同じ SQLite。Entity はスキーマのための記述で、行の書き込みは `DoctrineOutlookRepository`（DBAL）が行う（003・005 と同じ）。項目を足さない（`tasks.md` で守る）。
+保存先は時刻表と同じ SQLite。Entity はスキーマのための記述で、行の書き込みは `DoctrineOutlookRepository`（DBAL）が行う（003・005 と同じ）。項目を足さない（`/speckit-tasks` で作る `tasks.md` で守る）。
 
 ## outlook_stage_note（控え）
 
