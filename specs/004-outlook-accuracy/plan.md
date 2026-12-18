@@ -63,7 +63,7 @@
 - **決定**：控えを書く部分だけ、`OperationLockInterface::runExclusively`（`CountClosedDays` と同じロック）の中で実行する。天気の取得（外部への要求）はロックの外で済ませる（`prepareWeather` と同じ考え方）。
 - 控えの上書きは、`ON CONFLICT DO UPDATE`、または同じトランザクションでの delete と insert にする。
 - 「翌日」は、view の `days` を添字で取らず、`ServiceDate`（JST の日付）で引く（日付をまたぐ瞬間に添字がずれないように）。
-- **未確認**：本番の `tkn.db` の journal_mode（WAL か DELETE か）と busy timeout の値。実装の前に確かめる（`tasks.md` の最初のタスク）。
+- **確認済み（2026-12-18、T001）**：本番の `tkn.db` の journal_mode は delete、アプリの接続の busy timeout は 60000 ms。詳細は [research.md](research.md) R4b。
 
 ## Project Structure
 
