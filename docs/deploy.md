@@ -258,7 +258,7 @@ VPS の cron から、起動中のコンテナの中で実行する：
 | `OUTLOOK_ACCURACY_ENABLED` | ちょうど `1` のとき、かつ `/outlook` を出す条件を満たし、天気の機能（`OUTLOOK_WEATHER_ENABLED=1`）が有効なときだけ、翌日の目安の段階を控え、数え終えた日を集計に足す。どれかを満たさないと、`1` でも何もしない（`app:check-deploy-config` は警告を出すだけで、起動は止めない） |
 
 - **有効にする手順**
-  1. `research.md` の Open（バックアップと期限、告知の文案、1 行が 1〜2 日分になる性質）への運営者の回答を得る。`/about`・`/sources` の文言（仮）は、承認してから有効にする。
+  1. 運営者の確認は済んでいる（`research.md` の Open 1〜5、2026-12-18。バックアップと期限は 005 と同じ、`/about`・`/sources` の文案は承認済み、1 行が 1〜2 日分になる性質は受け入れ済み）。
   2. 通常のリリース手順でデプロイする（`outlook_stage_note`・`outlook_accuracy_count` を作るマイグレーションは PR 1 の deploy で入る。まだ入っていなければ、このデプロイで入る）。
   3. 有効にする日時を、検証記録 §10 に記録する（最初の日ごとの目安が出る前まで）。
   4. `.env.production` に `OUTLOOK_ACCURACY_ENABLED=1` を書き、`dc up -d` する。
