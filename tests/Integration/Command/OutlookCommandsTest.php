@@ -165,6 +165,20 @@ final class OutlookCommandsTest extends KernelTestCase
         self::assertNull(self::repository()->progress()->lastCountedDate);
     }
 
+    public function testTheWeatherOnlyPurgeAlsoListsTheAccuracyCountsAndTheStageNotes(): void
+    {
+        $this->bootWithSchema();
+
+        $tester = $this->tester('app:outlook:purge');
+        self::assertSame(Command::SUCCESS, $tester->execute(['--weather-only' => true]));
+
+        $display = $tester->getDisplay();
+        self::assertStringContainsString('outlook_weather_count', $display);
+        self::assertStringContainsString('outlook_accuracy_count', $display);
+        self::assertStringContainsString('outlook_stage_note', $display);
+        self::assertStringNotContainsString('outlook_monthly_count', $display);
+    }
+
     public function testTheLicenceEndPurgeDeletesTheCountsToo(): void
     {
         $this->bootWithSchema();

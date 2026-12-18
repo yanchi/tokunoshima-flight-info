@@ -1,6 +1,6 @@
 # Feature Specification: 天気を使った目安の当たり外れの記録
 
-**Feature Branch**: `004-outlook-accuracy` | **Created**: 2026-12-13 | **Status**: 承認済み（2026-12-18 運営者決定。検証記録 §11.12）。未実装 | **前提**: [003-weather-outlook](../003-weather-outlook/spec.md)
+**Feature Branch**: `004-outlook-accuracy` | **Created**: 2026-12-13 | **Status**: 承認済み（2026-12-18 運営者決定。検証記録 §11.12）。基盤（テーブル・Repository・削除）のみ実装済みで、記録は無効（何も書かない） | **前提**: [003-weather-outlook](../003-weather-outlook/spec.md)
 
 ## 目的
 

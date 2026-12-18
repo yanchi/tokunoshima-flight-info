@@ -43,6 +43,21 @@ final readonly class OutlookStageScale
     }
 
     /**
+     * Names the stage boundaries, so that a stage kept under other ones is
+     * not counted with these. The minimum number of flights is left out: it
+     * decides whether a stage is shown, not what a stage means. Null when
+     * the settings are invalid.
+     */
+    public function fingerprint(): ?string
+    {
+        if (null === $this->minFlights || null === $this->lowRate || null === $this->highRate) {
+            return null;
+        }
+
+        return \sprintf('%s-%s', $this->lowRate, $this->highRate);
+    }
+
+    /**
      * The fewest flights (of a calendar month and direction, all years
      * together) that may be shown; null when the settings are invalid.
      */
