@@ -6,7 +6,7 @@
 
 | 名前 | 既定 | 内容 |
 | --- | --- | --- |
-| `OUTLOOK_ACCURACY_ENABLED` | 空（無効） | `1` のときだけ有効。天気の機能（`OUTLOOK_WEATHER_ENABLED`）が無効のときは、`1` でも無効 |
+| `OUTLOOK_ACCURACY_ENABLED` | 空（無効） | `1` のときだけ有効。天気の機能（`OUTLOOK_WEATHER_ENABLED`）が無効のとき、または `/outlook` を出す条件（`OutlookVisibility::isVisible()`）を満たさないときは、`1` でも無効 |
 
 有効化は、運営者が検証記録に記録して行う（最初の日ごとの目安が出る前まで）。無効にすると、控えを残さず、足さない。過ぎた日の控えを消す処理は、無効のときも動く（FR-002）。すでにある控えと集計は、`app:outlook:purge --weather-only` で消すまで残る。
 

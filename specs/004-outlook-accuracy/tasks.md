@@ -14,7 +14,7 @@ description: "天気を使った目安の当たり外れの記録のタスク"
 ## 全体の約束
 - **本番のフラグ（`OUTLOOK_ACCURACY_ENABLED`）は空のまま。** どの PR をマージしても本番の動作は変わらない。有効化と、検証記録への記録は、このタスクに含めない（運営者の作業。T022）。
 - **許諾は未確認**（検証記録 §11.12）。便名・便ごとの状態・日ごとの結果を保存するコードを書かない。保存先の全項目は [data-model.md](data-model.md) のとおりとし、項目を足さない。
-- **運営者の確認待ち**（[research.md](research.md) の Open）が決まるまで、有効化しない。実装は進めてよい。ただし Open 1 で「保持時間を過ぎた控えは数えない」が選ばれたら、控えに取得の時刻の列を足す設計に変える（T003・T012 を改める）。
+- **運営者の確認待ち**（[research.md](research.md) の Open）が決まるまで、有効化しない。実装は進めてよい。ただし Open 1 で「保持時間を過ぎた控えは数えない」が選ばれたら、控えに取得の時刻の列を足す設計に変える（T003・T004・T005・T007・T008・T010 と data-model.md を改める。PR 1 の merge の後なら、列を足す別のマイグレーションを足す）。計画（`plan.md`）の確認は、PR #119 の merge の指示を、内容への異議なしとみなす（`spec.md`）。
 - ログに、便名・段階・件数の中身を出さない。例外のクラスとコードだけを出す。
 - 1 つのタスクを終えるごとに `php bin/phpunit`、`vendor/bin/phpstan analyse --memory-limit=1G`、`vendor/bin/php-cs-fixer fix --dry-run --diff`、`composer lint` を通す。`php@8.4`（8.4.28）を PATH に置く。phpunit は `config/reference.php` を書き換えるので戻す。この Mac では日本語の Functional テスト 7 件が文字化けで失敗する（CI は通る）。
 - PR の前に `audit`、レビューの前に `spec-reviewer` と `tech-reviewer`（CLAUDE.md §0）。
@@ -54,7 +54,7 @@ description: "天気を使った目安の当たり外れの記録のタスク"
 - [ ] T010 [P] [US1] `tests/Integration/Application/UseCase/RefreshWeatherForecastAccuracyTest.php`：予報を保存した後、`AccuracySwitch` が有効なときだけ、翌日の出発・到着の段階を控える。段階が `null` の方向は控えず、以前の控えがあれば消す（FR-003）。「翌日」は `ServiceDate`（JST）で引く（`days` の添字ではない）。JST の日付の境目（15:00 UTC の前後）で「翌日」が正しい。無効のとき、`/outlook` を出す条件を満たさないとき、`OutlookSwitch` が off のときは控えない。控えの書き込みは `OperationLockInterface::runExclusively` の中で行い、天気の取得はロックの外（`PassThroughOperationLock` と、ロック内外を記録する fake で確かめる）。控えの失敗は `execute()` の戻り値と終了コードに影響しない。**ロックを取れなかったときは、控えず（次の 3 時間後に再試行）、エラーログにクラスとコードだけを出す**。控えの失敗で `/outlook` の表示が変わらない（FR-006）
 - [ ] T011 [P] [US1] `tests/Integration/Application/Outlook/CountClosedDaysAccuracyTest.php`：`CountClosedDays` が `AccuracySwitch` の結果を `addDay` に渡す。無効にした後に残った控えは、足されずに消える。過ぎた日の控え（`service_date < 今日`）は、`count()` が例外を投げても、`OutlookSwitch` が off のときも、片方の方向だけ数えられた日（`SkipReason`）でも消える。消す行がないときは書かない（書き込みの回数を `InMemoryOutlookRepository` で数える）。ログに段階・件数の中身が出ない
 - [ ] T012 [P] [US1] `tests/Integration/Command/OutlookStatusCommandAccuracyTest.php`：有効または集計の行があるときだけ、`Accuracy record`・`Stage notes waiting`（行数だけ。日付・段階は出さない）と、段階ごとの表（年月・方向・段階・日数・予定便数・欠航便数・欠航の割合）、方向・段階・境目の組ごとの全期間の合計の行が出る。別の境目の行は別の行になる。既存の出力は変わらない（[contracts/commands.md](contracts/commands.md)）
-- [ ] T013 [P] [US1] （FR-007）`tests/Functional/` に、`/about`・`/sources` の告知が、有効・無効で切り替わること（有効のときだけ新しい文が出る。無効のときは今の文言のまま）。`/outlook` の表示は変わらない。**文案は運営者の承認が要る（T019）。承認前は、テストの文言を仮に置き、PR で運営者に見せる**
+- [ ] T013 [P] [US1] （FR-007）`tests/Functional/` に、`/about`・`/sources` の告知が、`daily_record` × accuracy の 4 通りで切り替わること（有効のとき、または行が残っているとき（読み取りに失敗したときも残っているものとみなす）に新しい文が出る。無効で行も残っていないときは今の文言のまま）。`/outlook` の表示は変わらない。**文案は運営者の承認が要る（T019）。承認前は、テストの文言を仮に置き、PR で運営者に見せる。仮の文言のまま PR 2 を merge してよい（フラグが空で、行も残っていないので表示されない）。承認後に差し替える。承認は有効化の条件（T022）**
 
 ### 実装
 
@@ -63,7 +63,7 @@ description: "天気を使った目安の当たり外れの記録のタスク"
 - [ ] T016 [US1] `OutlookStatusCommand`（`src/Command/OutlookStatusCommand.php`）に、T012 の出力を足す。コンストラクタに `AccuracySwitch` を足す。T012 を通す
 - [ ] T017 [US1] `config/services.yaml` の配線（`AccuracySwitch`、`RefreshWeatherForecast` と `CountClosedDays` と `OutlookStatusCommand` への注入）。`app:check-deploy-config`（`CheckDeployConfigCommand`）：`OUTLOOK_ACCURACY_ENABLED` が `1` でも天気が無効、または `/outlook` を出す条件を満たさないときは、**無効として扱い（`AccuracySwitch` が false になるだけ）、起動は止めない**。`app:check-deploy-config` での知らせ方は、既存の `OUTLOOK_WEATHER_*` の検証の形に合わせる。テストする（`CheckDeployConfigCommandTest`）
 - [ ] T018 [US1] 運営者向けの文書 `docs/deploy.md`（`--weather-only` が段階の集計と控えも消すことを書く）：有効化の手順（検証記録に記録してから）、停止の手順（`OUTLOOK_ACCURACY_ENABLED` を空にして `dc up -d` → 実行中の weather-refresh が終わるのを待つ（`flock /tmp/tkn-weather.lock true`）→ `app:outlook:purge --weather-only` → **`backups/` に残った分を手で消す**）、`app:outlook:status` の見方（1 行が 1〜2 日分になりうるので、端末の外に出さない）、判断のしかた（spec の「判断のしかた」。判断は運営者が行う）
-- [ ] T019 [US1] （FR-007）`/about`・`/sources` の告知：`templates/info/sources.html.twig`・`templates/info/about.html.twig`。有効のときだけ、[research.md](research.md) R8 の文案を出す。既存の「だけを保存します」「日付は保存せず」の文は、有効のときに「次のものを除き」の形に改める（`daily_record` の出し分けと同じ形）。**文案は運営者の承認を得てから確定する。** 画面の文言に社名を書かない（CLAUDE.md §6）。T013 を通す
+- [ ] T019 [US1] （FR-007）`/about`・`/sources` の告知：`templates/info/sources.html.twig`・`templates/info/about.html.twig`。有効のとき、または行が残っているときに、[research.md](research.md) R8 の文案を出す（`InfoController::keepsDays()` と同じ形。`src/Presentation/Controller/InfoController.php`）。既存の「だけを保存します」「日付は保存せず」の文（`sources.html.twig`）と「便名や、特定の日・便の記録は保存しません」（`about.html.twig`）は、そのときに「次のものを除き」の形に改める。`daily_record` との 4 通りで出し分ける。**文案は運営者の承認を得てから確定する。** 画面の文言に社名を書かない（CLAUDE.md §6）。T013 を通す
 - [ ] T020 [US1] 関連 spec の記述の整合：001 FR-020〜022・002 FR-002・FR-003・FR-012・003 FR-008 は PR #118 で改訂済み。実装で食い違いが出たら、この PR で直す。`README` に機能の一文を足す必要があるかを確かめ、要るときだけ足す
 - [ ] T021 [US1] [quickstart.md](quickstart.md) の 1・2 を実行して結果を PR に書く（`php bin/phpunit tests/Unit tests/Integration`、PHPStan、CS Fixer、`composer lint`、手元の `app:outlook:status`・`app:outlook:purge --weather-only`）。本番の確認（quickstart の 3）は T022 の後
 
@@ -78,7 +78,7 @@ description: "天気を使った目安の当たり外れの記録のタスク"
 - T001 は、T008 の設計（ロックの中で書く）の前提を確かめる。T014 の前に済ませる。
 - T002・T004・T005・T006 は、互いに独立（`[P]`）。T003 は T004 と列を一致させるので、続けて行う。T007 は T005 に、T008・T009 は T003・T004・T007 に依存する。
 - T010〜T013 は、T008 までが済んでから書く（`[P]`）。T014 は T010、T015 は T011、T016 は T012、T019 は T013 に対応する。
-- T017〜T021 は、T014〜T016 の後。
+- T017 の `RefreshWeatherForecast` への注入と T021 は、T014 の後（つまり Open 1 の決定の後）。T017 の他の配線、T018・T019・T020 は、T015・T016 の後で、T014 に依存しない。
 - PR 1（T001〜T009）を merge してから PR 2（T010〜T021）を始める。
 - T022 は、PR 2 の merge と、Open の回答の後。
 
