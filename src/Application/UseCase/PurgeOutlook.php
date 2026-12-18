@@ -17,8 +17,9 @@ final readonly class PurgeOutlook
     }
 
     /**
-     * @param bool $weatherOnly only the counts by weather category (the weather
-     *                          is the part that may have to be stopped alone)
+     * @param bool $weatherOnly only the counts by weather category, the accuracy
+     *                          counts and the stage notes (the weather is the part
+     *                          that may have to be stopped alone)
      *
      * @return array<string, int> deleted rows by table
      */

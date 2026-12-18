@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
+use App\Application\DTO\AccuracyCount;
 use App\Application\DTO\DailyCount;
 use App\Application\DTO\DayCategory;
 use App\Application\DTO\DayOutcome;
 use App\Application\DTO\MonthlyCount;
 use App\Application\DTO\OutlookProgress;
+use App\Application\DTO\StageNote;
 use App\Application\DTO\WeatherCount;
 use App\Application\Port\OutlookRepositoryInterface;
+use App\Domain\Flight\Direction;
 use App\Domain\Flight\ServiceDate;
 
 /**
@@ -31,8 +34,18 @@ final class InMemoryOutlookRepository implements OutlookRepositoryInterface
     public array $daily = [];
     /** @var list<string> the days added, in order */
     public array $added = [];
+    /** @var list<StageNote> */
+    public array $notes = [];
+    /** @var list<AccuracyCount> */
+    public array $accuracy = [];
+    /** @var int how many times a stage note was written or deleted (one per note, but one per call of deleteStageNotesBefore) */
+    public int $noteWrites = 0;
+    /** @var bool a failure of the accuracy part of addDay alone (the counts are still added) */
+    public bool $failAccuracy = false;
+    /** @var bool a failure of deleting the notes of the days that are over */
+    public bool $failNoteDeletion = false;
 
-    public function addDay(ServiceDate $day, array $outcomes, ?DayCategory $weather = null, bool $recordDay = false): bool
+    public function addDay(ServiceDate $day, array $outcomes, ?DayCategory $weather = null, bool $recordDay = false, bool $recordAccuracy = false): bool
     {
         if ($this->fail) {
             throw new \RuntimeException('ZZ1001 テスト用の失敗', 5);
@@ -52,11 +65,106 @@ final class InMemoryOutlookRepository implements OutlookRepositoryInterface
         if ($recordDay) {
             $this->addDailyRecord($day, $outcomes);
         }
+        if ($recordAccuracy && !$this->failAccuracy) {
+            $this->addAccuracy($day, $outcomes);
+        }
         $this->last = $day;
         $this->started ??= $day;
         $this->added[] = $day->toString();
 
         return true;
+    }
+
+    /**
+     * @param non-empty-list<DayOutcome> $outcomes
+     */
+    private function addAccuracy(ServiceDate $day, array $outcomes): void
+    {
+        foreach ($outcomes as $outcome) {
+            foreach ($this->notes as $i => $note) {
+                if (0 !== $note->day->compareTo($day) || $note->direction !== $outcome->direction) {
+                    continue;
+                }
+                $year = (int) substr($day->toString(), 0, 4);
+                $month = (int) substr($day->toString(), 5, 2);
+                $found = false;
+                foreach ($this->accuracy as $j => $count) {
+                    if ($count->scheme === $note->scheme && $count->scale === $note->scale && $count->year === $year && $count->month === $month && $count->direction === $note->direction && $count->stage === $note->stage) {
+                        $this->accuracy[$j] = new AccuracyCount($count->scheme, $count->scale, $year, $month, $count->direction, $count->stage, $count->scheduledFlights + $outcome->scheduledFlights, $count->cancelledFlights + $outcome->cancelledFlights, $count->countedDays + 1);
+                        $found = true;
+                    }
+                }
+                if (!$found) {
+                    $this->accuracy[] = new AccuracyCount($note->scheme, $note->scale, $year, $month, $note->direction, $note->stage, $outcome->scheduledFlights, $outcome->cancelledFlights, 1);
+                }
+                array_splice($this->notes, $i, 1);
+                ++$this->noteWrites;
+                // One note per day and direction.
+                break;
+            }
+        }
+    }
+
+    public function saveStageNote(StageNote $note): void
+    {
+        $this->removeNote($note->day, $note->direction);
+        $this->notes[] = $note;
+        ++$this->noteWrites;
+    }
+
+    public function deleteStageNote(ServiceDate $day, Direction $direction): void
+    {
+        // Counted only when there was a row to delete, as a real DELETE of no row is no write.
+        if ($this->removeNote($day, $direction)) {
+            ++$this->noteWrites;
+        }
+    }
+
+    private function removeNote(ServiceDate $day, Direction $direction): bool
+    {
+        $before = \count($this->notes);
+        $this->notes = array_values(array_filter($this->notes, static fn (StageNote $n): bool => 0 !== $n->day->compareTo($day) || $n->direction !== $direction));
+
+        return \count($this->notes) < $before;
+    }
+
+    public function hasStageNotesBefore(ServiceDate $today): bool
+    {
+        foreach ($this->notes as $note) {
+            if ($note->day->compareTo($today) < 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function deleteStageNotesBefore(ServiceDate $today): int
+    {
+        if ($this->failNoteDeletion) {
+            throw new \RuntimeException('ZZ1002 テスト用の失敗', 6);
+        }
+        $before = \count($this->notes);
+        $this->notes = array_values(array_filter($this->notes, static fn (StageNote $n): bool => $n->day->compareTo($today) >= 0));
+        $deleted = $before - \count($this->notes);
+        $this->noteWrites += $deleted > 0 ? 1 : 0;
+
+        return $deleted;
+    }
+
+    public function stageNoteCount(): int
+    {
+        return \count($this->notes);
+    }
+
+    public function accuracyCounts(): array
+    {
+        return $this->accuracy;
+    }
+
+    public function hasAccuracyRecords(): bool
+    {
+        return [] !== $this->accuracy || [] !== $this->notes;
     }
 
     public function addDailyRecord(ServiceDate $day, array $outcomes): bool
@@ -100,9 +208,11 @@ final class InMemoryOutlookRepository implements OutlookRepositoryInterface
 
     public function purgeWeather(): array
     {
-        $deleted = ['outlook_weather_count' => \count($this->weather)];
+        $deleted = ['outlook_weather_count' => \count($this->weather), 'outlook_accuracy_count' => \count($this->accuracy), 'outlook_stage_note' => \count($this->notes)];
         $this->weather = [];
         $this->schemes = [];
+        $this->accuracy = [];
+        $this->notes = [];
 
         return $deleted;
     }
@@ -114,12 +224,14 @@ final class InMemoryOutlookRepository implements OutlookRepositoryInterface
         $this->weather = [];
         $this->schemes = [];
         $this->daily = [];
+        $this->accuracy = [];
+        $this->notes = [];
         $this->last = $this->started = null;
 
         return $deleted;
     }
 
-    public function seed(int $year, int $month, \App\Domain\Flight\Direction $direction, int $scheduled, int $cancelled, int $days): void
+    public function seed(int $year, int $month, Direction $direction, int $scheduled, int $cancelled, int $days): void
     {
         $this->counts[] = new MonthlyCount($year, $month, $direction, $scheduled, $cancelled, $days);
     }

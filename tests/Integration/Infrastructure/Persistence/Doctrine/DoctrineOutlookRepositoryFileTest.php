@@ -31,6 +31,8 @@ final class DoctrineOutlookRepositoryFileTest extends TestCase
         $this->connection->executeStatement('CREATE TABLE outlook_monthly_count (year_month VARCHAR(7) NOT NULL, direction VARCHAR(16) NOT NULL, scheduled_flights INTEGER NOT NULL, cancelled_flights INTEGER NOT NULL, counted_days INTEGER NOT NULL, PRIMARY KEY (year_month, direction))');
         $this->connection->executeStatement('CREATE TABLE outlook_weather_count (scheme VARCHAR(32) NOT NULL, year_month VARCHAR(7) NOT NULL, category VARCHAR(16) NOT NULL, direction VARCHAR(16) NOT NULL, scheduled_flights INTEGER NOT NULL, cancelled_flights INTEGER NOT NULL, counted_days INTEGER NOT NULL, PRIMARY KEY (scheme, year_month, category, direction))');
         $this->connection->executeStatement('CREATE TABLE outlook_daily_count (service_date DATE NOT NULL, direction VARCHAR(16) NOT NULL, scheduled_flights INTEGER NOT NULL, cancelled_flights INTEGER NOT NULL, PRIMARY KEY (service_date, direction))');
+        $this->connection->executeStatement('CREATE TABLE outlook_stage_note (service_date DATE NOT NULL, direction VARCHAR(16) NOT NULL, stage VARCHAR(8) NOT NULL, scheme VARCHAR(32) NOT NULL, scale VARCHAR(32) NOT NULL, PRIMARY KEY (service_date, direction))');
+        $this->connection->executeStatement('CREATE TABLE outlook_accuracy_count (scheme VARCHAR(32) NOT NULL, scale VARCHAR(32) NOT NULL, year_month VARCHAR(7) NOT NULL, direction VARCHAR(16) NOT NULL, stage VARCHAR(8) NOT NULL, scheduled_flights INTEGER NOT NULL, cancelled_flights INTEGER NOT NULL, counted_days INTEGER NOT NULL, PRIMARY KEY (scheme, scale, year_month, direction, stage))');
         $this->connection->executeStatement('CREATE TABLE outlook_state (id SMALLINT NOT NULL, last_counted_date DATE DEFAULT NULL, started_on DATE DEFAULT NULL, PRIMARY KEY (id))');
     }
 
@@ -83,7 +85,7 @@ final class DoctrineOutlookRepositoryFileTest extends TestCase
         $entityManager->method('getConnection')->willReturn($this->connection);
         $deleted = new DoctrineOutlookRepository($entityManager, new NullLogger())->purgeAll();
 
-        self::assertSame(['outlook_monthly_count' => 1, 'outlook_weather_count' => 0, 'outlook_daily_count' => 0, 'outlook_state' => 0], $deleted);
+        self::assertSame(['outlook_monthly_count' => 1, 'outlook_weather_count' => 0, 'outlook_daily_count' => 0, 'outlook_accuracy_count' => 0, 'outlook_stage_note' => 0, 'outlook_state' => 0], $deleted);
         // Read while the connection is still open. Closing the last connection
         // checkpoints the WAL by itself, which would hide a missing checkpoint
         // in the purge (a web or cron connection may be open in production).

@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Persistence\Doctrine;
 
+use App\Application\DTO\AccuracyCount;
 use App\Application\DTO\DailyCount;
 use App\Application\DTO\DayCategory;
 use App\Application\DTO\DayOutcome;
 use App\Application\DTO\MonthlyCount;
 use App\Application\DTO\OutlookProgress;
+use App\Application\DTO\StageNote;
 use App\Application\DTO\WeatherCount;
 use App\Application\Port\OutlookRepositoryInterface;
 use App\Application\Purge\OutlookSpaceNotReclaimed;
 use App\Domain\Flight\Direction;
 use App\Domain\Flight\ServiceDate;
+use App\Domain\Outlook\OutlookStage;
 use App\Domain\Outlook\WeatherCategory;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
@@ -30,18 +33,20 @@ final readonly class DoctrineOutlookRepository implements OutlookRepositoryInter
     private const STATE_TABLE = 'outlook_state';
     private const WEATHER_TABLE = 'outlook_weather_count';
     private const DAILY_TABLE = 'outlook_daily_count';
+    private const NOTE_TABLE = 'outlook_stage_note';
+    private const ACCURACY_TABLE = 'outlook_accuracy_count';
 
     public function __construct(private EntityManagerInterface $entityManager, private LoggerInterface $logger)
     {
     }
 
-    public function addDay(ServiceDate $day, array $outcomes, ?DayCategory $weather = null, bool $recordDay = false): bool
+    public function addDay(ServiceDate $day, array $outcomes, ?DayCategory $weather = null, bool $recordDay = false, bool $recordAccuracy = false): bool
     {
         $yearMonth = substr($day->toString(), 0, 7);
 
         $logger = $this->logger;
 
-        return $this->connection()->transactional(static function (Connection $connection) use ($day, $outcomes, $yearMonth, $weather, $recordDay, $logger): bool {
+        return $this->connection()->transactional(static function (Connection $connection) use ($day, $outcomes, $yearMonth, $weather, $recordDay, $recordAccuracy, $logger): bool {
             $state = $connection->fetchAssociative('SELECT last_counted_date, started_on FROM '.self::STATE_TABLE.' WHERE id = 1');
             $last = \is_array($state) && \is_string($state['last_counted_date']) ? $state['last_counted_date'] : null;
             // Never twice, and never a day that is older than the last one.
@@ -119,6 +124,18 @@ final readonly class DoctrineOutlookRepository implements OutlookRepositoryInter
                 }
             }
 
+            if ($recordAccuracy) {
+                try {
+                    // Another savepoint, apart from the one above: a failure of
+                    // one never undoes the other, nor the counts (specs/004 FR-006).
+                    $connection->transactional(static function (Connection $connection) use ($day, $outcomes, $yearMonth): void {
+                        self::addAccuracy($connection, $day, $outcomes, $yearMonth);
+                    });
+                } catch (\Throwable $e) {
+                    $logger->error('The accuracy of the day could not be recorded ({exception}, code {code}).', ['exception' => $e::class, 'code' => $e->getCode()]);
+                }
+            }
+
             return true;
         });
     }
@@ -133,6 +150,63 @@ final readonly class DoctrineOutlookRepository implements OutlookRepositoryInter
 
             return true;
         });
+    }
+
+    public function saveStageNote(StageNote $note): void
+    {
+        $this->connection()->transactional(static function (Connection $connection) use ($note): void {
+            $connection->delete(self::NOTE_TABLE, ['service_date' => $note->day->toString(), 'direction' => $note->direction->value]);
+            $connection->insert(self::NOTE_TABLE, [
+                'service_date' => $note->day->toString(),
+                'direction' => $note->direction->value,
+                'stage' => $note->stage->value,
+                'scheme' => $note->scheme,
+                'scale' => $note->scale,
+            ]);
+        });
+    }
+
+    public function deleteStageNote(ServiceDate $day, Direction $direction): void
+    {
+        $this->connection()->delete(self::NOTE_TABLE, ['service_date' => $day->toString(), 'direction' => $direction->value]);
+    }
+
+    public function hasStageNotesBefore(ServiceDate $today): bool
+    {
+        return false !== $this->connection()->fetchOne('SELECT 1 FROM '.self::NOTE_TABLE.' WHERE service_date < ? LIMIT 1', [$today->toString()]);
+    }
+
+    public function deleteStageNotesBefore(ServiceDate $today): int
+    {
+        return (int) $this->connection()->executeStatement('DELETE FROM '.self::NOTE_TABLE.' WHERE service_date < ?', [$today->toString()]);
+    }
+
+    public function stageNoteCount(): int
+    {
+        return self::int($this->connection()->fetchOne('SELECT COUNT(*) FROM '.self::NOTE_TABLE));
+    }
+
+    public function accuracyCounts(): array
+    {
+        $counts = [];
+        foreach ($this->connection()->fetchAllAssociative('SELECT scheme, scale, year_month, direction, stage, scheduled_flights, cancelled_flights, counted_days FROM '.self::ACCURACY_TABLE.' ORDER BY scheme, scale, year_month, direction, stage') as $row) {
+            $stage = OutlookStage::tryFrom(self::string($row['stage']));
+            if (null === $stage) {
+                continue;
+            }
+            $yearMonth = self::string($row['year_month']);
+            $counts[] = new AccuracyCount(self::string($row['scheme']), self::string($row['scale']), (int) substr($yearMonth, 0, 4), (int) substr($yearMonth, 5, 2), Direction::from(self::string($row['direction'])), $stage, self::int($row['scheduled_flights']), self::int($row['cancelled_flights']), self::int($row['counted_days']));
+        }
+
+        return $counts;
+    }
+
+    public function hasAccuracyRecords(): bool
+    {
+        $connection = $this->connection();
+
+        return false !== $connection->fetchOne('SELECT 1 FROM '.self::ACCURACY_TABLE.' LIMIT 1')
+            || false !== $connection->fetchOne('SELECT 1 FROM '.self::NOTE_TABLE.' LIMIT 1');
     }
 
     public function dailyCounts(): array
@@ -199,7 +273,15 @@ final readonly class DoctrineOutlookRepository implements OutlookRepositoryInter
         if ($connection->isTransactionActive()) {
             throw new \LogicException('The purge must not run inside a transaction.');
         }
-        $deleted = [self::WEATHER_TABLE => (int) $connection->executeStatement('DELETE FROM '.self::WEATHER_TABLE)];
+        // One transaction: no half of the three tables is left behind.
+        $deleted = $connection->transactional(static function (Connection $connection): array {
+            $deleted = [];
+            foreach ([self::WEATHER_TABLE, self::ACCURACY_TABLE, self::NOTE_TABLE] as $table) {
+                $deleted[$table] = (int) $connection->executeStatement('DELETE FROM '.$table);
+            }
+
+            return $deleted;
+        });
 
         $this->reclaim($connection, $deleted);
 
@@ -217,7 +299,7 @@ final readonly class DoctrineOutlookRepository implements OutlookRepositoryInter
 
         $deleted = $connection->transactional(static function (Connection $connection): array {
             $deleted = [];
-            foreach ([self::COUNT_TABLE, self::WEATHER_TABLE, self::DAILY_TABLE, self::STATE_TABLE] as $table) {
+            foreach ([self::COUNT_TABLE, self::WEATHER_TABLE, self::DAILY_TABLE, self::ACCURACY_TABLE, self::NOTE_TABLE, self::STATE_TABLE] as $table) {
                 $deleted[$table] = (int) $connection->executeStatement('DELETE FROM '.$table);
             }
 
@@ -227,6 +309,38 @@ final readonly class DoctrineOutlookRepository implements OutlookRepositoryInter
         $this->reclaim($connection, $deleted);
 
         return $deleted;
+    }
+
+    /**
+     * Adds the day to the accuracy counts of the stage shown for it, one
+     * direction at a time, and deletes the note it used. A direction with no
+     * note adds nothing (specs/004 FR-003).
+     *
+     * @param non-empty-list<DayOutcome> $outcomes
+     */
+    private static function addAccuracy(Connection $connection, ServiceDate $day, array $outcomes, string $yearMonth): void
+    {
+        foreach ($outcomes as $outcome) {
+            $note = $connection->fetchAssociative('SELECT stage, scheme, scale FROM '.self::NOTE_TABLE.' WHERE service_date = ? AND direction = ?', [$day->toString(), $outcome->direction->value]);
+            if (false === $note) {
+                continue;
+            }
+            $key = ['scheme' => self::string($note['scheme']), 'scale' => self::string($note['scale']), 'year_month' => $yearMonth, 'direction' => $outcome->direction->value, 'stage' => self::string($note['stage'])];
+            $existing = $connection->fetchAssociative(
+                'SELECT scheduled_flights, cancelled_flights, counted_days FROM '.self::ACCURACY_TABLE.' WHERE scheme = ? AND scale = ? AND year_month = ? AND direction = ? AND stage = ?',
+                array_values($key),
+            );
+            if (false === $existing) {
+                $connection->insert(self::ACCURACY_TABLE, $key + ['scheduled_flights' => $outcome->scheduledFlights, 'cancelled_flights' => $outcome->cancelledFlights, 'counted_days' => 1]);
+            } else {
+                $connection->update(self::ACCURACY_TABLE, [
+                    'scheduled_flights' => self::int($existing['scheduled_flights']) + $outcome->scheduledFlights,
+                    'cancelled_flights' => self::int($existing['cancelled_flights']) + $outcome->cancelledFlights,
+                    'counted_days' => self::int($existing['counted_days']) + 1,
+                ], $key);
+            }
+            $connection->delete(self::NOTE_TABLE, ['service_date' => $day->toString(), 'direction' => $outcome->direction->value]);
+        }
     }
 
     /**

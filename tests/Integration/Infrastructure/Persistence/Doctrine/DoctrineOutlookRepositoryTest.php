@@ -108,7 +108,7 @@ final class DoctrineOutlookRepositoryTest extends KernelTestCase
         self::assertSame([5], array_map(static fn ($c): int => $c->scheduledFlights, $this->repository->weatherCounts(self::SCHEME)));
         self::assertSame([7], array_map(static fn ($c): int => $c->scheduledFlights, $this->repository->weatherCounts('30-45-3000')));
         // Deleting the weather counts takes every threshold's rows.
-        self::assertSame(['outlook_weather_count' => 2], $this->repository->purgeWeather());
+        self::assertSame(['outlook_weather_count' => 2, 'outlook_accuracy_count' => 0, 'outlook_stage_note' => 0], $this->repository->purgeWeather());
     }
 
     public function testTheWeatherPurgeDoesNotRunInsideATransaction(): void
@@ -127,8 +127,8 @@ final class DoctrineOutlookRepositoryTest extends KernelTestCase
     {
         $this->repository->addDay(ServiceDate::fromString('2026-12-01'), [new DayOutcome(Direction::Departure, 5, 1)], new DayCategory(new WeatherCategory(WindBand::Calm, VisibilityBand::Good), self::SCHEME));
 
-        self::assertSame(['outlook_weather_count' => 1], $this->repository->purgeWeather());
-        self::assertSame(['outlook_weather_count' => 0], $this->repository->purgeWeather());
+        self::assertSame(['outlook_weather_count' => 1, 'outlook_accuracy_count' => 0, 'outlook_stage_note' => 0], $this->repository->purgeWeather());
+        self::assertSame(['outlook_weather_count' => 0, 'outlook_accuracy_count' => 0, 'outlook_stage_note' => 0], $this->repository->purgeWeather());
 
         self::assertSame([], $this->repository->weatherCounts(self::SCHEME));
         self::assertCount(1, $this->repository->monthlyCounts());
@@ -190,8 +190,8 @@ final class DoctrineOutlookRepositoryTest extends KernelTestCase
     {
         $this->repository->addDay(ServiceDate::fromString('2026-12-01'), [new DayOutcome(Direction::Departure, 3, 1)]);
 
-        self::assertSame(['outlook_monthly_count' => 1, 'outlook_weather_count' => 0, 'outlook_daily_count' => 0, 'outlook_state' => 1], $this->repository->purgeAll());
-        self::assertSame(['outlook_monthly_count' => 0, 'outlook_weather_count' => 0, 'outlook_daily_count' => 0, 'outlook_state' => 0], $this->repository->purgeAll());
+        self::assertSame(['outlook_monthly_count' => 1, 'outlook_weather_count' => 0, 'outlook_daily_count' => 0, 'outlook_accuracy_count' => 0, 'outlook_stage_note' => 0, 'outlook_state' => 1], $this->repository->purgeAll());
+        self::assertSame(['outlook_monthly_count' => 0, 'outlook_weather_count' => 0, 'outlook_daily_count' => 0, 'outlook_accuracy_count' => 0, 'outlook_stage_note' => 0, 'outlook_state' => 0], $this->repository->purgeAll());
         self::assertSame([], $this->repository->monthlyCounts());
         self::assertNull($this->repository->progress()->startedOn);
     }
@@ -261,7 +261,7 @@ final class DoctrineOutlookRepositoryTest extends KernelTestCase
     {
         $connection = self::getContainer()->get('doctrine.dbal.default_connection');
         $columns = [];
-        foreach (['outlook_monthly_count', 'outlook_weather_count', 'outlook_daily_count', 'outlook_state'] as $table) {
+        foreach (['outlook_monthly_count', 'outlook_weather_count', 'outlook_daily_count', 'outlook_stage_note', 'outlook_accuracy_count', 'outlook_state'] as $table) {
             foreach ($connection->fetchAllAssociative('PRAGMA table_info('.$table.')') as $column) {
                 $columns[] = \sprintf('%s.%s', $table, \is_string($column['name']) ? $column['name'] : '?');
             }
@@ -273,6 +273,9 @@ final class DoctrineOutlookRepositoryTest extends KernelTestCase
             'outlook_weather_count.scheme', 'outlook_weather_count.year_month', 'outlook_weather_count.category', 'outlook_weather_count.direction', 'outlook_weather_count.scheduled_flights',
             'outlook_weather_count.cancelled_flights', 'outlook_weather_count.counted_days',
             'outlook_state.id', 'outlook_state.last_counted_date', 'outlook_state.started_on',
+            'outlook_stage_note.service_date', 'outlook_stage_note.direction', 'outlook_stage_note.stage', 'outlook_stage_note.scheme', 'outlook_stage_note.scale',
+            'outlook_accuracy_count.scheme', 'outlook_accuracy_count.scale', 'outlook_accuracy_count.year_month', 'outlook_accuracy_count.direction', 'outlook_accuracy_count.stage',
+            'outlook_accuracy_count.scheduled_flights', 'outlook_accuracy_count.cancelled_flights', 'outlook_accuracy_count.counted_days',
             'outlook_daily_count.service_date', 'outlook_daily_count.direction', 'outlook_daily_count.scheduled_flights', 'outlook_daily_count.cancelled_flights',
         ], $columns);
     }

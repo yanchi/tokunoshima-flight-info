@@ -27,7 +27,7 @@ final class PurgeOutlookCommand extends Command
 
     protected function configure(): void
     {
-        $this->addOption('weather-only', null, InputOption::VALUE_NONE, 'Deletes only the counts by weather category; the monthly counts stay');
+        $this->addOption('weather-only', null, InputOption::VALUE_NONE, 'Deletes only the counts by weather category, the accuracy counts and the stage notes; the monthly counts stay');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -50,7 +50,7 @@ final class PurgeOutlookCommand extends Command
         }
 
         self::listDeleted($io, $deleted);
-        $io->success(true === $input->getOption('weather-only') ? 'The counts by weather category are deleted.' : 'The cancellation counts are deleted.');
+        $io->success(true === $input->getOption('weather-only') ? 'The counts by weather category, the accuracy counts and the stage notes are deleted.' : 'The cancellation counts are deleted.');
 
         return Command::SUCCESS;
     }

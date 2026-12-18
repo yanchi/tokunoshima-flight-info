@@ -23,6 +23,8 @@
         <server name="OPERATION_STATUS_ENABLED" value="" force="true" />
         <env name="OUTLOOK_WEATHER_ENABLED" value="" force="true" />
         <server name="OUTLOOK_WEATHER_ENABLED" value="" force="true" />
+        <env name="OUTLOOK_ACCURACY_ENABLED" value="" force="true" />
+        <server name="OUTLOOK_ACCURACY_ENABLED" value="" force="true" />
         <env name="OUTLOOK_DAILY_RECORD_ENABLED" value="" force="true" />
         <server name="OUTLOOK_DAILY_RECORD_ENABLED" value="" force="true" />
         <env name="OUTLOOK_ENABLED" value="" force="true" />
