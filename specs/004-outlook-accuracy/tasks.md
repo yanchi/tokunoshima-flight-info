@@ -28,7 +28,7 @@ description: "天気を使った目安の当たり外れの記録のタスク"
 
 ## Phase 1: 事前の確認
 
-- [ ] T001 本番の `tkn.db` の journal_mode を、読み取りだけで確かめ（`docs/deploy.md` の `dc exec` で `sqlite3` の `PRAGMA journal_mode`。データの中身は出さない）、busy timeout は**アプリの接続で**確かめる（`bin/console dbal:run-sql 'PRAGMA busy_timeout'` など。`sqlite3` の CLI の値はアプリの値と別物）。結果を `research.md` の R4b の「未確認」に書く。確かめる基準：**ロックで直列にならない書き手（時刻表の同期など）と控えの書き込みが重なったときに、失うのが控えだけか**。月ごとの集計や運航情報が失われうるなら、運営者に相談してから進める（plan「控えの書き込みと数えの競合」）
+- [X] T001 本番の `tkn.db` の journal_mode を、読み取りだけで確かめ（`docs/deploy.md` の `dc exec` で `sqlite3` の `PRAGMA journal_mode`。データの中身は出さない）、busy timeout は**アプリの接続で**確かめる（`bin/console dbal:run-sql 'PRAGMA busy_timeout'` など。`sqlite3` の CLI の値はアプリの値と別物）。結果を `research.md` の R4b の「未確認」に書く。確かめる基準：**ロックで直列にならない書き手（時刻表の同期など）と控えの書き込みが重なったときに、失うのが控えだけか**。月ごとの集計や運航情報が失われうるなら、運営者に相談してから進める（plan「控えの書き込みと数えの競合」）
 
 ## Phase 2: 基盤（PR 1。これが済むまで US1 は始めない）
 
