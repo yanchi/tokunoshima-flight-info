@@ -2,7 +2,7 @@
 
 **Branch**: `004-outlook-accuracy`（作業は docs と実装で別のブランチ） | **Date**: 2026-12-18 | **Spec**: [spec.md](spec.md)
 
-**Input**: `specs/004-outlook-accuracy/spec.md`（2026-12-18 運営者承認。ただし spec 51・52 行目の追記は、運営者の確認待ち。research.md の Open）
+**Input**: `specs/004-outlook-accuracy/spec.md`（2026-12-18 運営者承認。ただし spec の「前日に出した段階」の追記と、バックアップ・期限・告知の文案は、運営者の確認待ち。research.md の Open）
 
 ## Summary
 
