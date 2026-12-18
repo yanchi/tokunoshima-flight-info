@@ -28,7 +28,7 @@ description: "天気を使った目安の当たり外れの記録のタスク"
 
 ## Phase 1: 事前の確認
 
-- [ ] T001 本番の `tkn.db` の journal_mode（`PRAGMA journal_mode`）と busy timeout を、読み取りだけで確かめ、結果を `research.md` の R4b の「未確認」に書く（`docs/deploy.md` の `dc exec` で `sqlite3` を使う。データの中身は出さない）。BUSY の起きやすさを判断し、ロックの中で書く設計（plan「控えの書き込みと数えの競合」）で足りるかを確かめる。足りなければ、運営者に相談してから進める
+- [ ] T001 本番の `tkn.db` の journal_mode（`PRAGMA journal_mode`）と busy timeout を、読み取りだけで確かめ、結果を `research.md` の R4b の「未確認」に書く（`docs/deploy.md` の `dc exec` で `sqlite3` を使う。データの中身は出さない）。BUSY の起きやすさを判断し、ロックの中で書く設計（plan「控えの書き込みと数えの競合」）で足りるかを確かめる。足りなければ（基準：journal_mode が DELETE で busy timeout が 0 のとき）、運営者に相談してから進める
 
 ## Phase 2: 基盤（PR 1。これが済むまで US1 は始めない）
 
@@ -39,7 +39,7 @@ description: "天気を使った目安の当たり外れの記録のタスク"
 - [ ] T006 `AccuracySwitch`（`src/Application/Outlook/AccuracySwitch.php`）：`'1' === $enabled` かつ `OutlookVisibility::isVisible()` かつ天気の機能（`WeatherSwitch`）が有効、のときだけ有効（plan「設計の要点」5）。`config/services.yaml` に `OUTLOOK_ACCURACY_ENABLED`（既定は空）、`.env`・`.env.test`・`phpunit.dist.xml`・`compose.prod.yml` に足す。先に `tests/Unit/Application/Outlook/AccuracySwitchTest.php`：空・`1` 以外は無効、`/outlook` を出す条件を満たさないと無効、天気が無効だと無効
 - [ ] T007 `OutlookRepositoryInterface` に足す：控えの保存（`(日付, 方向)` で上書き。`ON CONFLICT DO UPDATE` か、同じトランザクションの delete と insert）、`(日付, 方向)` の控えを消す、`service_date < 今日` の控えがあるかの確認、それらを消す、控えの行数、集計の読み取り（`AccuracyCount` のリスト）。`addDay` に `bool $recordAccuracy = false` を足す（005 の `$recordDay` と同じ形）。`tests/Support/InMemoryOutlookRepository.php` も合わせて更新する
 - [ ] T008 `DoctrineOutlookRepository` に T007 を実装する。`addDay`：`$recordAccuracy` が true で、その日・方向の控えがあれば、控えの `scheme`・`scale` の行に予定便数・欠航便数・1 日を足し、控えを消す。**savepoint（入れ子の `transactional`）の中**で行い、失敗は例外のクラスとコードだけをログに出して、月ごと・天気の区分ごとの集計は確定させる（FR-006）。`$recordAccuracy` が false のときは何も足さず、控えも触らない。`year_month` は**対象日（JST の service_date）の年月**。先に `tests/Integration/Infrastructure/Persistence/Doctrine/DoctrineOutlookRepositoryAccuracyTest.php`：足す・消す、同じ日・方向の控えの上書き、控えがなければ足さない（FR-003）、月末の日（01-31）が対象日の月の行に足される、`scheme`・`scale` が違う行は足し合わせない（FR-001）、`$recordAccuracy` が false なら足さない、savepoint の失敗をトリガーで起こしても月ごとの集計は確定する（既存の `DoctrineOutlookRepositoryTest` と同じ方法）、二重に足されない（`last_counted_date` のガード）
-- [ ] T009 削除（FR-005）：`purgeWeather()` を、3 テーブル（天気の区分・段階の集計・控え）を `transactional` で囲んで消す形にする。`purgeAll()` に 2 テーブルを足す。`DoctrineTimetableDataPurger::ENTITIES` に 2 つの Entity を足す（既存の `testEveryMappedEntityIsPurged` が漏れを検出する）。`OutlookStatusCommand` ではなく `PurgeOutlookCommand` の出力に、テーブルごとの削除行数が 2 行増えることを確かめる。先に `DoctrineOutlookRepositoryAccuracyTest` と `PurgeOutlookCommandTest` に追加
+- [ ] T009 削除（FR-005）：`purgeWeather()` を、3 テーブル（天気の区分・段階の集計・控え）を `transactional` で囲んで消す形にする。`purgeAll()` に 2 テーブルを足す。`DoctrineTimetableDataPurger::ENTITIES` に 2 つの Entity を足す（既存の `testEveryMappedEntityIsPurged` が漏れを検出する）。`PurgeOutlookCommand`（`src/Command/PurgeOutlookCommand.php`）の出力に、テーブルごとの削除行数が 2 行増えることを確かめる。`--weather-only` は、天気ではない段階の集計と控えも消す（名前と中身がずれるが、既存のオプションなので名前は変えず、出力と deploy.md に明記する）。先に `DoctrineOutlookRepositoryAccuracyTest` と `PurgeOutlookCommandTest`（既存のテストがあれば足し、なければ新規）に追加
 
 **PR 1 の確認**: 本番のフラグは空のまま、何も呼ばれない。`php bin/console doctrine:migrations:migrate` が通り、`doctrine:schema:validate` が通る。
 
@@ -51,19 +51,19 @@ description: "天気を使った目安の当たり外れの記録のタスク"
 
 ### テスト（先に書き、失敗を確かめる）
 
-- [ ] T010 [P] [US1] `tests/Integration/Application/UseCase/RefreshWeatherForecastAccuracyTest.php`：予報を保存した後、`AccuracySwitch` が有効なときだけ、翌日の出発・到着の段階を控える。段階が `null` の方向は控えず、以前の控えがあれば消す（FR-003）。「翌日」は `ServiceDate`（JST）で引く（`days` の添字ではない）。JST の日付の境目（15:00 UTC の前後）で「翌日」が正しい。無効のとき、`/outlook` を出す条件を満たさないとき、`OutlookSwitch` が off のときは控えない。控えの書き込みは `OperationLockInterface::runExclusively` の中で行い、天気の取得はロックの外（`PassThroughOperationLock` と、ロック内外を記録する fake で確かめる）。控えの失敗は `execute()` の戻り値と終了コードに影響しない
+- [ ] T010 [P] [US1] `tests/Integration/Application/UseCase/RefreshWeatherForecastAccuracyTest.php`：予報を保存した後、`AccuracySwitch` が有効なときだけ、翌日の出発・到着の段階を控える。段階が `null` の方向は控えず、以前の控えがあれば消す（FR-003）。「翌日」は `ServiceDate`（JST）で引く（`days` の添字ではない）。JST の日付の境目（15:00 UTC の前後）で「翌日」が正しい。無効のとき、`/outlook` を出す条件を満たさないとき、`OutlookSwitch` が off のときは控えない。控えの書き込みは `OperationLockInterface::runExclusively` の中で行い、天気の取得はロックの外（`PassThroughOperationLock` と、ロック内外を記録する fake で確かめる）。控えの失敗は `execute()` の戻り値と終了コードに影響しない。**ロックを取れなかったときは、控えず（次の 3 時間後に再試行）、エラーログにクラスとコードだけを出す**。控えの失敗で `/outlook` の表示が変わらない（FR-006）
 - [ ] T011 [P] [US1] `tests/Integration/Application/Outlook/CountClosedDaysAccuracyTest.php`：`CountClosedDays` が `AccuracySwitch` の結果を `addDay` に渡す。無効にした後に残った控えは、足されずに消える。過ぎた日の控え（`service_date < 今日`）は、`count()` が例外を投げても、`OutlookSwitch` が off のときも、片方の方向だけ数えられた日（`SkipReason`）でも消える。消す行がないときは書かない（書き込みの回数を `InMemoryOutlookRepository` で数える）。ログに段階・件数の中身が出ない
 - [ ] T012 [P] [US1] `tests/Integration/Command/OutlookStatusCommandAccuracyTest.php`：有効または集計の行があるときだけ、`Accuracy record`・`Stage notes waiting`（行数だけ。日付・段階は出さない）と、段階ごとの表（年月・方向・段階・日数・予定便数・欠航便数・欠航の割合）、方向・段階・境目の組ごとの全期間の合計の行が出る。別の境目の行は別の行になる。既存の出力は変わらない（[contracts/commands.md](contracts/commands.md)）
-- [ ] T013 [P] [US1] `tests/Functional/` に、`/about`・`/sources` の告知が、有効・無効で切り替わること（有効のときだけ新しい文が出る。無効のときは今の文言のまま）。`/outlook` の表示は変わらない。**文案は運営者の承認が要る（T019）。承認前は、テストの文言を仮に置き、PR で運営者に見せる**
+- [ ] T013 [P] [US1] （FR-007）`tests/Functional/` に、`/about`・`/sources` の告知が、有効・無効で切り替わること（有効のときだけ新しい文が出る。無効のときは今の文言のまま）。`/outlook` の表示は変わらない。**文案は運営者の承認が要る（T019）。承認前は、テストの文言を仮に置き、PR で運営者に見せる**
 
 ### 実装
 
-- [ ] T014 [US1] `RefreshWeatherForecast`（`src/Application/UseCase/RefreshWeatherForecast.php`）：予報の保存に成功した後、`AccuracySwitch` が有効なら、`GetWeatherOutlook::execute()` の結果から**翌日（`ServiceDate`で引く）**の出発・到着の段階を取り、`OperationLockInterface::runExclusively` の中で控える（T007 の保存）。`scheme` は `WeatherCategoryScheme::fingerprint()`、`scale` は `OutlookStageScale::fingerprint()`。どちらかが `null` なら控えない。外部への要求（天気の取得）はロックの外。失敗はログ（クラスとコードだけ）に出し、戻り値は変えない。T010 を通す
+- [ ] T014 [US1] **（着手の条件：`research.md` Open 1 の運営者の決定。決まるまで保留する。「含める」なら spec 52 行目を書き換え、「含めない」なら T003・T012 に取得時刻の列を足してから）** `RefreshWeatherForecast`（`src/Application/UseCase/RefreshWeatherForecast.php`）：予報の保存に成功した後、`AccuracySwitch` が有効なら、`GetWeatherOutlook::execute()` の結果から**翌日（`ServiceDate`で引く）**の出発・到着の段階を取り、`OperationLockInterface::runExclusively` の中で控える（T007 の保存）。`scheme` は `WeatherCategoryScheme::fingerprint()`、`scale` は `OutlookStageScale::fingerprint()`。どちらかが `null` なら控えない。外部への要求（天気の取得）はロックの外。ロックを取れないときは控えない（T010）。失敗はログ（クラスとコードだけ）に出し、戻り値は変えない。T010 を通す
 - [ ] T015 [US1] `CountClosedDays`（`src/Application/Outlook/CountClosedDays.php`）：`addDay` に `$recordAccuracy`（`AccuracySwitch::isEnabled()`）を渡す。`count()` を囲む try とは**別の try**で、`OutlookSwitch` が off のときの早い return より**前**に、過ぎた日の控えの消去を行う。**消す行があるときだけ書く**（T007 の確認を先に行う）。失敗はログ（クラスとコード）に出し、削除は止めない。T011 を通す
 - [ ] T016 [US1] `OutlookStatusCommand`（`src/Command/OutlookStatusCommand.php`）に、T012 の出力を足す。コンストラクタに `AccuracySwitch` を足す。T012 を通す
-- [ ] T017 [US1] `config/services.yaml` の配線（`AccuracySwitch`、`RefreshWeatherForecast` と `CountClosedDays` と `OutlookStatusCommand` への注入）。`app:check-deploy-config`（`CheckDeployConfigCommand`）：`OUTLOOK_ACCURACY_ENABLED` が `1` でも天気が無効、または `/outlook` を出す条件を満たさないときの扱いを決め、テストする（`CheckDeployConfigCommandTest`）。**他の機能の検証の形に合わせる**
-- [ ] T018 [US1] 運営者向けの文書 `docs/deploy.md`：有効化の手順（検証記録に記録してから）、停止の手順（`OUTLOOK_ACCURACY_ENABLED` を空にして `dc up -d` → 実行中の weather-refresh が終わるのを待つ（`flock /tmp/tkn-weather.lock true`）→ `app:outlook:purge --weather-only` → **`backups/` に残った分を手で消す**）、`app:outlook:status` の見方（1 行が 1〜2 日分になりうるので、端末の外に出さない）、判断のしかた（spec の「判断のしかた」。判断は運営者が行う）
-- [ ] T019 [US1] `/about`・`/sources` の告知：`templates/info/sources.html.twig`・`templates/info/about.html.twig`。有効のときだけ、[research.md](research.md) R8 の文案を出す。既存の「だけを保存します」「日付は保存せず」の文は、有効のときに「次のものを除き」の形に改める（`daily_record` の出し分けと同じ形）。**文案は運営者の承認を得てから確定する。** 画面の文言に社名を書かない（CLAUDE.md §6）。T013 を通す
+- [ ] T017 [US1] `config/services.yaml` の配線（`AccuracySwitch`、`RefreshWeatherForecast` と `CountClosedDays` と `OutlookStatusCommand` への注入）。`app:check-deploy-config`（`CheckDeployConfigCommand`）：`OUTLOOK_ACCURACY_ENABLED` が `1` でも天気が無効、または `/outlook` を出す条件を満たさないときは、**無効として扱い（`AccuracySwitch` が false になるだけ）、起動は止めない**。`app:check-deploy-config` での知らせ方は、既存の `OUTLOOK_WEATHER_*` の検証の形に合わせる。テストする（`CheckDeployConfigCommandTest`）
+- [ ] T018 [US1] 運営者向けの文書 `docs/deploy.md`（`--weather-only` が段階の集計と控えも消すことを書く）：有効化の手順（検証記録に記録してから）、停止の手順（`OUTLOOK_ACCURACY_ENABLED` を空にして `dc up -d` → 実行中の weather-refresh が終わるのを待つ（`flock /tmp/tkn-weather.lock true`）→ `app:outlook:purge --weather-only` → **`backups/` に残った分を手で消す**）、`app:outlook:status` の見方（1 行が 1〜2 日分になりうるので、端末の外に出さない）、判断のしかた（spec の「判断のしかた」。判断は運営者が行う）
+- [ ] T019 [US1] （FR-007）`/about`・`/sources` の告知：`templates/info/sources.html.twig`・`templates/info/about.html.twig`。有効のときだけ、[research.md](research.md) R8 の文案を出す。既存の「だけを保存します」「日付は保存せず」の文は、有効のときに「次のものを除き」の形に改める（`daily_record` の出し分けと同じ形）。**文案は運営者の承認を得てから確定する。** 画面の文言に社名を書かない（CLAUDE.md §6）。T013 を通す
 - [ ] T020 [US1] 関連 spec の記述の整合：001 FR-020〜022・002 FR-002・FR-003・FR-012・003 FR-008 は PR #118 で改訂済み。実装で食い違いが出たら、この PR で直す。`README` に機能の一文を足す必要があるかを確かめ、要るときだけ足す
 - [ ] T021 [US1] [quickstart.md](quickstart.md) の 1・2 を実行して結果を PR に書く（`php bin/phpunit tests/Unit tests/Integration`、PHPStan、CS Fixer、`composer lint`、手元の `app:outlook:status`・`app:outlook:purge --weather-only`）。本番の確認（quickstart の 3）は T022 の後
 
@@ -74,6 +74,7 @@ description: "天気を使った目安の当たり外れの記録のタスク"
 - [ ] T022 **有効にする前の確認（運営者）**：[research.md](research.md) の Open 1〜5 の回答（更新停止後の控え、バックアップと期限、告知の文案、1 行が 1〜2 日分になる性質、CLAUDE.md への書き足し）。`OUTLOOK_ACCURACY_ENABLED=1` を設定する日時を、検証記録 §10 に記録する（最初の日ごとの目安が出る前まで）。本番の確認は quickstart の 3：有効化の直後に `Accuracy record: yes`、最初の日ごとの目安が出た後の取得で `Stage notes waiting` が 1 以上、日付が変わった後の最初の数えで数えた日の控えが消えて表に 1 日が増える
 
 ## 依存関係
+- T014 は、`research.md` Open 1 の決定の後（それ以外の PR 2 のタスクは先に進めてよい）。
 - T001 は、T008 の設計（ロックの中で書く）の前提を確かめる。T014 の前に済ませる。
 - T002〜T006 は、互いに独立（`[P]`）。T007 は T005 に、T008・T009 は T003・T004・T007 に依存する。
 - T010〜T013 は、T008 までが済んでから書く（`[P]`）。T014 は T010、T015 は T011、T016 は T012、T019 は T013 に対応する。
