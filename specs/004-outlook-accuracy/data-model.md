@@ -19,7 +19,7 @@
 - **持たないもの**：結果（便数・欠航）、天気の値、取得の時刻、便名
 - `scheme`・`scale` は設定値の指紋で、結果を含まない（R3）。spec FR-002 の「日付・方向・段階」に足す 2 項目で、これ以外は足さない
 - 運営者が Open 1 で「保持時間を過ぎた控えは数えない」を選んだ場合だけ、取得の時刻の列を足す
-- 最大 2 行（翌日 × 2 方向）。数え終えた日と数えられなかった日の行は、`service_date < 今日` の消去で消える
+- 最大 4 行（当日分は数え待ち、翌日分、各 × 2 方向）。数え終えた日と数えられなかった日の行は、`service_date < 今日` の消去で消える
 
 ## outlook_accuracy_count（当たり外れの集計）
 
@@ -57,5 +57,6 @@
 ## 既存への影響
 
 - 既存のテーブル・列は変えない。
-- `OutlookRepositoryInterface` に、控えの保存・消去と、集計の読み取りを足す。`addDay` の引数は変えない（控えは Repository が日付と方向で引く）。
+- `OutlookRepositoryInterface` に、控えの保存・消去と、集計の読み取りを足す。`addDay` に `bool $recordAccuracy = false` を足す（005 の `$recordDay` と同じ形。控えは Repository が日付と方向で引く）。`tests/Support/InMemoryOutlookRepository.php` も合わせて更新する。
+- `purgeWeather()` は、3 テーブルを消すので、`purgeAll()` と同じく `transactional` で囲む（途中の失敗で一部だけ消えた状態を残さない）。
 - `purgeWeather()`・`purgeAll()`・`DoctrineTimetableDataPurger::ENTITIES` に 2 テーブルを足す。

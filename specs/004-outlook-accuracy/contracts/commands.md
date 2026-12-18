@@ -41,6 +41,7 @@
 
 - `--weather-only`：天気の区分ごとの集計に加え、`outlook_accuracy_count` と `outlook_stage_note` も消す。月ごとの集計は残す。
 - 引数なし（全部）：2 テーブルも消す。
+- 停止の順（deploy.md に書く）：`OUTLOOK_ACCURACY_ENABLED` を空にして `dc up -d` → 実行中の weather-refresh が終わるのを待つ（`flock /tmp/tkn-weather.lock true`）→ purge。refresh の実行中に purge すると、直後に控えが書き戻されるため。
 - 許諾終了時の `app:timetable:purge` も、2 テーブルを消す（`DoctrineTimetableDataPurger::ENTITIES`）。
 - 出力は、テーブルごとの削除行数に 2 行増える。
 - `backups/` に残った分は、コマンドでは消えない。手で消す（deploy.md の停止の手順に書く）。

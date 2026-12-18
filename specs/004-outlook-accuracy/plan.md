@@ -26,7 +26,7 @@
 
 **Constraints**: 結果を画面に出さない（FR-004）。控えは「日付・方向・段階」だけで、結果を含まない（FR-002）。記録の失敗が集計・削除・表示を妨げない（FR-006）。ログに件数・段階の中身を出さない（例外のクラスとコードだけ）
 
-**Scale/Scope**: 控えは常に最大 2 行（翌日 × 2 方向）。集計は 年月 × 方向 × 段階 × 境目の組で、1 年に 72 行以下
+**Scale/Scope**: 控えは最大 4 行（当日分は数え待ち、翌日分、各 × 2 方向）。集計は 年月 × 方向 × 段階 × 境目の組で、1 年に 72 行以下
 
 ## Constitution Check
 
@@ -48,13 +48,22 @@
 
 ## 設計の要点（research.md の決定の要約）
 
-1. **控えを取る場所**：`RefreshWeatherForecast` が予報を保存した直後に、`GetWeatherOutlook` の結果（画面に出る段階そのもの）から、翌日の出発・到着の段階を取る。画面と同じ計算を使うので、「画面に出した段階」と食い違わない。段階が出ない（`null`）方向は控えない（FR-003）。
-2. **足す場所**：`DoctrineOutlookRepository::addDay` の中。003 の天気の区分、005 の日ごとの記録と同じく、集計と同じトランザクションの中で、**savepoint で囲んだ別の処理**にする。失敗しても月ごとの集計は確定する（FR-006。005 FR-007 と同じ形）。
-3. **控えを消す場所**：`CountClosedDays` が日を数え終わった後に、`service_date < 今日` の控えをすべて消す（数えられなかった日も消える）。この消去は、機能が無効のときも動く。
+1. **控えを取る場所**：`RefreshWeatherForecast` が予報を保存した直後に、`AccuracySwitch` が有効なときだけ、`GetWeatherOutlook` の結果（画面に出る段階そのもの）から、翌日の出発・到着の段階を取る。画面と同じ計算を使うので、「画面に出した段階」と食い違わない。段階が出ない（`null`）方向は控えない（FR-003）。
+2. **足す場所**：`DoctrineOutlookRepository::addDay` の中。有効かどうかは、005 と同じく引数（`bool $recordAccuracy = false`。`CountClosedDays` が `AccuracySwitch` から渡す）で伝える。無効にした後に残った控えは、足さずに消える。003 の天気の区分、005 の日ごとの記録と同じく、集計と同じトランザクションの中で、**savepoint で囲んだ別の処理**にする。失敗しても月ごとの集計は確定する（FR-006。005 FR-007 と同じ形）。
+3. **控えを消す場所**：`CountClosedDays` が日を数え終わった後に、`service_date < 今日` の控えをすべて消す（数えられなかった日も消える）。この消去は、機能が無効のときも動く。**`count()` を囲む try とは別の try に入れ**（`count()` の失敗でも消える）、`OutlookSwitch` が off のときの早い return より前に置く。sync（2 分ごと）と prune（10 分ごと）から毎回呼ばれるので、**消す行があるときだけ書く**（先に SELECT で確かめる）。本 DB への書き込みを 1 日に数百回に増やさないため。
 4. **境目の区別（FR-001）**：集計の行に、003 の天気の境目の指紋（`scheme`）と、段階の境目（`OUTLOOK_STAGE_LOW_RATE`・`OUTLOOK_STAGE_HIGH_RATE` から作る文字列。`OutlookStageScale::fingerprint()` を足す）の両方を持たせ、違う行は足し合わせない。下限（`OUTLOOK_MIN_FLIGHTS`）は、段階を出すかどうかだけに効くので、指紋に含めない。
-5. **有効化**：`OUTLOOK_ACCURACY_ENABLED=1`（既定は空）。天気の機能（`WeatherSwitch`）が無効のときは無効。`DailyRecordSwitch` と同じ形の `AccuracySwitch` を足す。
+5. **有効化**：`OUTLOOK_ACCURACY_ENABLED=1`（既定は空）。**`/outlook` を出す条件（`OutlookVisibility::isVisible()`）を満たし、かつ天気の機能（`WeatherSwitch`）が有効のときだけ有効**にする。条件を満たさず `/outlook` が 404 のときに、画面に出ていない段階を控えないため。`DailyRecordSwitch` と同じ形の `AccuracySwitch`（`OutlookVisibility` に依存する）を足す。
 6. **停止・削除（FR-005）**（`backups/` に残った分は手で消す）：`OutlookRepositoryInterface::purgeWeather()`（`--weather-only`）と `purgeAll()`、許諾終了時の `DoctrineTimetableDataPurger::ENTITIES` に、2 つのテーブルを足す。
 7. **見るための出力（FR-004）**：`app:outlook:status` に、段階ごとの表（年月・方向・段階・日数・予定便数・欠航便数・欠航の割合）と、控えの行数（件数だけ）を足す。日ごとの結果は出さない。割合は表示するだけで、見直しの判断はしない（運営者が行う）。
+
+### 控えの書き込みと数えの競合（tech-reviewer の指摘）
+
+控えを書く `app:outlook:weather-refresh` は、これまで本 DB に書かなかった（予報はキャッシュのファイルに保存）。この機能で、本 DB に書く別のプロセスになり、`addDay`（sync・prune のロックの中）と書き込みがぶつかうる（00:10 JST は `10 */3` と `*/10` が重なる）。SQLite は、読み取りから書き込みへ移るときに、待たずに BUSY を返すことがある。その失敗は savepoint の外で起き、月ごとの集計も失われ、その日は取り戻せない（FR-006 違反）。
+
+- **決定**：控えを書く部分だけ、`OperationLockInterface::runExclusively`（`CountClosedDays` と同じロック）の中で実行する。天気の取得（外部への要求）はロックの外で済ませる（`prepareWeather` と同じ考え方）。
+- 控えの上書きは、`ON CONFLICT DO UPDATE`、または同じトランザクションでの delete と insert にする。
+- 「翌日」は、view の `days` を添字で取らず、`ServiceDate`（JST の日付）で引く（日付をまたぐ瞬間に添字がずれないように）。
+- **未確認**：本番の `tkn.db` の journal_mode（WAL か DELETE か）と busy timeout の値。実装の前に確かめる（`tasks.md` の最初のタスク）。
 
 ## Project Structure
 
@@ -107,7 +116,7 @@ docs/deploy.md                       # 有効化・停止の手順。停止で�
 | PR | 内容 |
 | --- | --- |
 | 1 | 設定・テーブル・Repository・purge（まだ何も呼ばれない。本番は無効のまま） |
-| 2 | 控えを残す・足す・消す、status の表、deploy.md（本番は無効のまま） |
+| 2 | 控えを残す（ロックの中）・足す・消す、status の表、告知、deploy.md（本番は無効のまま） |
 
 どちらもマージしても本番の動作は変わらない。有効化は、運営者が検証記録に記録して行う（最初の日ごとの目安が出る前まで）。
 
@@ -116,5 +125,5 @@ docs/deploy.md                       # 有効化・停止の手順。停止で�
 | 差異 | 理由 | 緩和 |
 | --- | --- | --- |
 | 許諾が未確認のまま、欠航の結果を使う集計を 1 種類増やす | 運営者が受け入れた（2026-12-18。検証記録 §11.12） | 既定無効。結果は画面に出さない。`--weather-only` と許諾終了時の一括削除で消える。指摘を受けたら止めて消す |
-| 控え（日付 × 方向 × 段階）は日ごとの値を一時的に持つ | 当日の結果は含まない。数え終えるまでだけ持つ（FR-002） | 数えた後に消す。数えられなかった日も次の数えで消す。最大 2 行 |
+| 控え（日付 × 方向 × 段階）は日ごとの値を一時的に持つ | 当日の結果は含まない。数え終えるまでだけ持つ（FR-002） | 数えた後に消す。数えられなかった日も次の数えで消す。最大 4 行 |
 | 段階によっては 1 行が 1〜2 日分になる | 運営者への確認事項（検証記録 §11.12） | 画面に出さない（FR-004） |
