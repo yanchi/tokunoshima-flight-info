@@ -128,8 +128,8 @@ description: "欠航のしやすさ（過去の集計にもとづく予報）の
 
 ## Phase 7: レビュー・仕上げ
 
-- [ ] T037 PR の前に `audit` で差分を点検する。指摘があれば直す（CLAUDE.md §0）
-- [ ] T038 `spec-reviewer`（spec・docs・文言）と `tech-reviewer`（コード）にレビューを依頼する。両方の観点が関わるので、両方に依頼する
+- [X] T037 PR の前に `audit` で差分を点検する。指摘があれば直す（CLAUDE.md §0）
+- [X] T038 `spec-reviewer`（spec・docs・文言）と `tech-reviewer`（コード）にレビューを依頼する。両方の観点が関わるので、両方に依頼する
 
 ## 依存関係
 
