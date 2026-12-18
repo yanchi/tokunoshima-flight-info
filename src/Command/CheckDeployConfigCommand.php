@@ -6,6 +6,7 @@ namespace App\Command;
 
 use App\Application\Contact\MailAddress;
 use App\Application\Operation\OperationSwitch;
+use App\Application\Outlook\AccuracySwitch;
 use App\Application\Outlook\OutlookSwitch;
 use App\Application\Outlook\WeatherForecastStore;
 use App\Application\Outlook\WeatherSwitch;
@@ -61,6 +62,9 @@ final class CheckDeployConfigCommand extends Command
         private readonly WeatherCategoryScheme $weatherScheme,
         private readonly WeatherForecastStore $weatherStore,
         private readonly CountingStaleness $countingStaleness,
+        #[Autowire(env: 'OUTLOOK_ACCURACY_ENABLED')]
+        private readonly string $accuracyEnabled,
+        private readonly AccuracySwitch $accuracySwitch,
     ) {
         parent::__construct();
     }
@@ -148,6 +152,12 @@ final class CheckDeployConfigCommand extends Command
             if (!$this->outlookSwitch->isEnabled()) {
                 $warnings[] = 'OUTLOOK_WEATHER_ENABLED is on while OUTLOOK_ENABLED is off: nothing is counted and nothing is shown';
             }
+        }
+
+        // Only a warning: with no stage to keep the record just stays idle, and
+        // a failure here would stop the container, and the timetable with it.
+        if ('1' === $this->accuracyEnabled && !$this->accuracySwitch->isEnabled()) {
+            $warnings[] = 'OUTLOOK_ACCURACY_ENABLED is on while /outlook is hidden or the weather is off: the accuracy is not recorded';
         }
 
         foreach ($warnings as $warning) {

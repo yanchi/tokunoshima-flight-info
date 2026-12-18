@@ -37,6 +37,7 @@ final readonly class CountClosedDays
         private LoggerInterface $logger,
         private ?DayWeatherCategorizer $weather = null,
         private ?DailyRecordSwitch $dailyRecord = null,
+        private ?AccuracySwitch $accuracy = null,
     ) {
     }
 
@@ -76,20 +77,40 @@ final readonly class CountClosedDays
      */
     public function execute(array $weatherByDay = []): bool
     {
-        if (!$this->switch->isEnabled() || $this->definition->isEmpty()) {
-            return true;
+        $today = ServiceDate::fromInstant($this->clock->now());
+        $counted = true;
+
+        if ($this->switch->isEnabled() && !$this->definition->isEmpty()) {
+            try {
+                $this->count($today, $weatherByDay);
+            } catch (\Throwable $e) {
+                // Never the message: it may quote the stored flights (FR-018).
+                $this->logger->error('Finished days could not be counted ({exception}, code {code}).', ['exception' => $e::class, 'code' => $e->getCode()]);
+                $counted = false;
+            }
         }
 
+        // After the counting, not before: a note is used by the counting. And
+        // whether or not anything was counted, and while the feature is off,
+        // so that no note outlives its day (specs/004 FR-002).
+        $this->deleteOldNotes($today);
+
+        return $counted;
+    }
+
+    /**
+     * Never throws, and its result never changes the result of the counting.
+     */
+    private function deleteOldNotes(ServiceDate $today): void
+    {
         try {
-            $this->count(ServiceDate::fromInstant($this->clock->now()), $weatherByDay);
+            if ($this->repository->hasStageNotesBefore($today)) {
+                $this->repository->deleteStageNotesBefore($today);
+            }
         } catch (\Throwable $e) {
-            // Never the message: it may quote the stored flights (FR-018).
-            $this->logger->error('Finished days could not be counted ({exception}, code {code}).', ['exception' => $e::class, 'code' => $e->getCode()]);
-
-            return false;
+            // The class and the code only.
+            $this->logger->error('Old stage notes could not be deleted ({exception}, code {code}).', ['exception' => $e::class, 'code' => $e->getCode()]);
         }
-
-        return true;
     }
 
     /**
@@ -123,7 +144,7 @@ final readonly class CountClosedDays
             $category = $weatherByDay[$day->toString()] ?? null;
             $scheme = $this->weather?->fingerprint();
             $dayCategory = null === $category || null === $scheme ? null : new DayCategory($category, $scheme);
-            if ($this->repository->addDay($day, $outcomes, $dayCategory, true === $this->dailyRecord?->isEnabled())) {
+            if ($this->repository->addDay($day, $outcomes, $dayCategory, true === $this->dailyRecord?->isEnabled(), true === $this->accuracy?->isEnabled())) {
                 $counted += \count($outcomes);
                 if (null === $category && true === $this->weather?->isActive()) {
                     ++$withoutWeather;
