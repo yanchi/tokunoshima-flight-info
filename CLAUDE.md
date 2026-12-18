@@ -94,7 +94,7 @@ tests/
 - source_name / source_record_id
 - observed_at / fetched_at
 
-当日を過ぎた運航情報は残さない。例外は欠航のしやすさの集計で、便数と日数だけを保存する（`specs/002-cancellation-outlook/`、`specs/003-weather-outlook/`）。
+当日を過ぎた運航情報は残さない。例外は欠航のしやすさの集計で、便数と日数だけを保存する（`specs/002-cancellation-outlook/`、`specs/003-weather-outlook/`）。004（`specs/004-outlook-accuracy/`）は、さらに、年月 × 方向 × 前日に出した段階ごとの集計と、翌日の段階の控え（日付・方向・段階。数え終えるまでだけ）を保存する。
 
 ### DataSyncLog
 - provider, started_at, finished_at, result, fetched_count, error_summary
@@ -140,7 +140,7 @@ tests/
 
 **ゲート:** 利用許諾と必要なデータの両方が確認されるまで、運航状況の自動公開を有効化しない。認証情報は `.env.local` 等に保持し、Gitへコミットしない。
 
-**例外（運営者決定）:** 欠航のしやすさ（過去の集計）は、ODPT の許諾が未確認のまま進める（2026-12-12、`docs/data-source-verification.md` §11.6）。欠航の状態値は `cancelled` とする（未観測のまま 2026-12-13 に仮定し、同日の欠航で観測した。`docs/data-source-verification.md` §6、§11.9）。
+**例外（運営者決定）:** 欠航のしやすさ（過去の集計）は、ODPT の許諾が未確認のまま進める（2026-12-12、`docs/data-source-verification.md` §11.6）。欠航の状態値は `cancelled` とする（未観測のまま 2026-12-13 に仮定し、同日の欠航で観測した。`docs/data-source-verification.md` §6、§11.9）。天気を使った目安の当たり外れの記録（004）も、同じ例外に含める（2026-12-18、`docs/data-source-verification.md` §11.12）。
 
 ## 8. 同期・キャッシュ・障害時の挙動
 - Provider Interfaceでデータソースを差し替え可能にする。

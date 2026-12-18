@@ -2,7 +2,7 @@
 
 **Branch**: `004-outlook-accuracy`（作業は docs と実装で別のブランチ） | **Date**: 2026-12-18 | **Spec**: [spec.md](spec.md)
 
-**Input**: `specs/004-outlook-accuracy/spec.md`（2026-12-18 運営者承認。ただしバックアップ・期限・告知の文案などは、運営者の確認待ち（「前日に出した段階」は 2026-12-18 に決定済み）。research.md の Open）
+**Input**: `specs/004-outlook-accuracy/spec.md`（2026-12-18 運営者承認。Open 1〜5 は 2026-12-18 に運営者が決定済み。research.md の Open）
 
 ## Summary
 
@@ -107,7 +107,7 @@ tests/
   Unit/ … AccuracySwitch, OutlookStageScale::fingerprint
   Integration/ … Repository（控えの保存・集計・消去・purge・savepoint）
   Integration/ … RefreshWeatherForecast（控えを残す・残さない）、CountClosedDays（足す・消す）、status
-templates/info/about.html.twig, sources.html.twig   # 有効のときの告知（文案は運営者の承認が要る）
+templates/info/about.html.twig, sources.html.twig   # 有効のときの告知（文案は運営者承認済み 2026-12-18）
 docs/deploy.md                       # 有効化・停止の手順。停止では `backups/` に残った分を手で消す
 ```
 

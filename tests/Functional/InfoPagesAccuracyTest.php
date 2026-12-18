@@ -15,8 +15,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
  * specs/004-outlook-accuracy FR-007: what /about and /sources say about the
- * data kept follows the accuracy record. The wording is PROVISIONAL until the
- * operator approves it (research.md Open 3); the tests use markers of it.
+ * data kept follows the accuracy record. The wording is the one approved by the
+ * operator on 2026-12-18 (research.md R8, Open 3).
  */
 final class InfoPagesAccuracyTest extends WebTestCase
 {
@@ -25,7 +25,7 @@ final class InfoPagesAccuracyTest extends WebTestCase
     /** The new sentence about the stage kept for tomorrow, in sources and about. */
     private const NEW_SENTENCE = '前日に出した目安の段階';
     /** The old sentence of about that lists nothing kept per day. */
-    private const OLD_ABOUT_SENTENCE = '特定の日・便の記録は保存しません';
+    private const OLD_ABOUT_SENTENCE = '数えたものです。便名や、特定の日・便の記録は保存しません';
     private const ENV = [
         'OUTLOOK_ENABLED' => '1',
         'OUTLOOK_CANCELLED_STATUSES' => 'cancelled',
@@ -159,6 +159,34 @@ final class InfoPagesAccuracyTest extends WebTestCase
         $html = $this->get($path, ['OUTLOOK_ENABLED' => '1', 'OUTLOOK_CANCELLED_STATUSES' => 'cancelled', 'OPERATION_STATUS_ENABLED' => '1', 'OUTLOOK_DAILY_RECORD_ENABLED' => '1']);
 
         self::assertStringNotContainsString(self::NEW_SENTENCE, $html);
+    }
+
+    /**
+     * @return iterable<string, array{bool, bool, string, string}> daily record, accuracy, sources sentence, about sentence
+     */
+    public static function fourWays(): iterable
+    {
+        yield 'neither' => [false, false, '最後に数えた日だけを保存します。', '数えたものです。便名や、特定の日・便の記録は保存しません。'];
+        // The wording of the daily record alone is what it was before 004.
+        yield 'daily record only' => [true, false, '最後に数えた日を保存します。', '数えたものです。便名や、便ごとの記録は保存しません。'];
+        yield 'accuracy only' => [false, true, '最後に数えた日だけを保存します（このあとに書く項目を除く）。', '数えたものです。このあとに書くものを除き、便名や、特定の日・便の記録は保存しません。'];
+        yield 'both' => [true, true, '最後に数えた日だけを保存します（このあとに書く項目を除く）。', '数えたものです。このあとに書くものを除き、便名や、特定の日・便の記録は保存しません。'];
+    }
+
+    #[DataProvider('fourWays')]
+    public function testTheExistingSentencesFollowTheTwoRecords(bool $daily, bool $accuracy, string $sources, string $about): void
+    {
+        $env = ['OUTLOOK_ENABLED' => '1', 'OUTLOOK_CANCELLED_STATUSES' => 'cancelled', 'OPERATION_STATUS_ENABLED' => '1'];
+        if ($daily) {
+            $env['OUTLOOK_DAILY_RECORD_ENABLED'] = '1';
+        }
+        if ($accuracy) {
+            $env['OUTLOOK_WEATHER_ENABLED'] = $env['OUTLOOK_ACCURACY_ENABLED'] = '1';
+        }
+
+        self::assertStringContainsString($sources, $this->get('/sources', $env));
+        self::assertStringContainsString($about, $this->get('/about', $env));
+        self::assertSame($accuracy, str_contains($this->get('/sources', $env), self::NEW_SENTENCE));
     }
 
     public function testTheOutlookPageIsNotChanged(): void
