@@ -17,6 +17,8 @@
 - 主キー：(service_date, direction)
 - CHECK：stage は 3 つのどれか
 - **持たないもの**：結果（便数・欠航）、天気の値、取得の時刻、便名
+- `scheme`・`scale` は設定値の指紋で、結果を含まない（R3）。spec FR-002 の「日付・方向・段階」に足す 2 項目で、これ以外は足さない
+- 運営者が Open 1 で「保持時間を過ぎた控えは数えない」を選んだ場合だけ、取得の時刻の列を足す
 - 最大 2 行（翌日 × 2 方向）。数え終えた日と数えられなかった日の行は、`service_date < 今日` の消去で消える
 
 ## outlook_accuracy_count（当たり外れの集計）
@@ -25,7 +27,7 @@
 | --- | --- | --- |
 | scheme | VARCHAR(32) | 控えから引き継ぐ |
 | scale | VARCHAR(32) | 控えから引き継ぐ |
-| year_month | VARCHAR(7) | `YYYY-MM`（数えた日の月） |
+| year_month | VARCHAR(7) | `YYYY-MM`（対象日 service_date（JST）の年月。数える処理を実行した日ではない） |
 | direction | VARCHAR(16) | |
 | stage | VARCHAR(8) | 前日に出した段階 |
 | scheduled_flights | INTEGER | 予定便数の合計 |

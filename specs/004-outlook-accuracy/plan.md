@@ -2,7 +2,7 @@
 
 **Branch**: `004-outlook-accuracy`（作業は docs と実装で別のブランチ） | **Date**: 2026-12-18 | **Spec**: [spec.md](spec.md)
 
-**Input**: `specs/004-outlook-accuracy/spec.md`（2026-12-18 運営者承認）
+**Input**: `specs/004-outlook-accuracy/spec.md`（2026-12-18 運営者承認。ただし spec 51・52 行目の追記は、運営者の確認待ち。research.md の Open）
 
 ## Summary
 
@@ -18,11 +18,11 @@
 
 **Storage**: 時刻表と同じ SQLite（本番はボリューム）。テーブル 2 つ：`outlook_stage_note`（控え）、`outlook_accuracy_count`（集計）。運航情報の tmpfs には何も足さない
 
-**Testing**: PHPUnit（Unit / Integration）、PHPStan、PHP-CS-Fixer。外部へのアクセスなし（天気は 003 の `RefreshWeatherForecast` の既存の取得。テストは MockHttpClient か既存の fake を使う）。画面は変えないので Functional は足さない
+**Testing**: PHPUnit（Unit / Integration）、PHPStan、PHP-CS-Fixer。外部へのアクセスなし（天気は 003 の `RefreshWeatherForecast` の既存の取得。テストは MockHttpClient か既存の fake を使う）。`/outlook` は変えないが、`/about`・`/sources` の告知を `AccuracySwitch` で出し分けるので、その分の Functional テストを足す
 
 **Target Platform**: 共用 VPS の 1 コンテナ（001〜003 と同じ）
 
-**Project Type**: Web アプリ。この機能は画面を持たない（Console のみ）
+**Project Type**: Web アプリ。この機能は結果の画面を持たない（Console のみ）。告知の文言だけ画面に出る
 
 **Constraints**: 結果を画面に出さない（FR-004）。控えは「日付・方向・段階」だけで、結果を含まない（FR-002）。記録の失敗が集計・削除・表示を妨げない（FR-006）。ログに件数・段階の中身を出さない（例外のクラスとコードだけ）
 
@@ -50,10 +50,10 @@
 
 1. **控えを取る場所**：`RefreshWeatherForecast` が予報を保存した直後に、`GetWeatherOutlook` の結果（画面に出る段階そのもの）から、翌日の出発・到着の段階を取る。画面と同じ計算を使うので、「画面に出した段階」と食い違わない。段階が出ない（`null`）方向は控えない（FR-003）。
 2. **足す場所**：`DoctrineOutlookRepository::addDay` の中。003 の天気の区分、005 の日ごとの記録と同じく、集計と同じトランザクションの中で、**savepoint で囲んだ別の処理**にする。失敗しても月ごとの集計は確定する（FR-006。005 FR-007 と同じ形）。
-3. **控えを消す場所**：`CountClosedDays` が日を数え終わった後に、`service_date < 今日` の控えをすべて消す（数えられなかった日も消える）。
+3. **控えを消す場所**：`CountClosedDays` が日を数え終わった後に、`service_date < 今日` の控えをすべて消す（数えられなかった日も消える）。この消去は、機能が無効のときも動く。
 4. **境目の区別（FR-001）**：集計の行に、003 の天気の境目の指紋（`scheme`）と、段階の境目（`OUTLOOK_STAGE_LOW_RATE`・`OUTLOOK_STAGE_HIGH_RATE` から作る文字列。`OutlookStageScale::fingerprint()` を足す）の両方を持たせ、違う行は足し合わせない。下限（`OUTLOOK_MIN_FLIGHTS`）は、段階を出すかどうかだけに効くので、指紋に含めない。
 5. **有効化**：`OUTLOOK_ACCURACY_ENABLED=1`（既定は空）。天気の機能（`WeatherSwitch`）が無効のときは無効。`DailyRecordSwitch` と同じ形の `AccuracySwitch` を足す。
-6. **停止・削除（FR-005）**：`OutlookRepositoryInterface::purgeWeather()`（`--weather-only`）と `purgeAll()`、許諾終了時の `DoctrineTimetableDataPurger::ENTITIES` に、2 つのテーブルを足す。
+6. **停止・削除（FR-005）**（`backups/` に残った分は手で消す）：`OutlookRepositoryInterface::purgeWeather()`（`--weather-only`）と `purgeAll()`、許諾終了時の `DoctrineTimetableDataPurger::ENTITIES` に、2 つのテーブルを足す。
 7. **見るための出力（FR-004）**：`app:outlook:status` に、段階ごとの表（年月・方向・段階・日数・予定便数・欠航便数・欠航の割合）と、控えの行数（件数だけ）を足す。日ごとの結果は出さない。割合は表示するだけで、見直しの判断はしない（運営者が行う）。
 
 ## Project Structure
@@ -98,7 +98,8 @@ tests/
   Unit/ … AccuracySwitch, OutlookStageScale::fingerprint
   Integration/ … Repository（控えの保存・集計・消去・purge・savepoint）
   Integration/ … RefreshWeatherForecast（控えを残す・残さない）、CountClosedDays（足す・消す）、status
-docs/deploy.md                       # 有効化・停止の手順
+templates/info/about.html.twig, sources.html.twig   # 有効のときの告知（文案は運営者の承認が要る）
+docs/deploy.md                       # 有効化・停止の手順。停止では `backups/` に残った分を手で消す
 ```
 
 ## PR の区切り（案）
